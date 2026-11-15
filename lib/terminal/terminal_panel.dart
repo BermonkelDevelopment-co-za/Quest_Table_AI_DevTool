@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:xterm/xterm.dart';
 
-import '../theme/app_theme.dart';
 import 'shell.dart';
 
 /// One terminal tab: what's on screen and the shell behind it.
@@ -149,14 +148,13 @@ class _TerminalPanelState extends State<TerminalPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final quest = context.quest;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       height: widget.open ? _height : 0,
       decoration: BoxDecoration(
-        color: quest.surface,
-        border: Border(top: BorderSide(color: quest.border)),
+        color: const Color(0xFF0C0C0C),
+        border: Border(top: BorderSide(color: Color(0xFF333333))),
       ),
       child: ClipRect(
         child: OverflowBox(
@@ -165,8 +163,8 @@ class _TerminalPanelState extends State<TerminalPanel> {
           maxHeight: _height,
           child: Column(
             children: [
-              _resizeHandle(quest),
-              _tabBar(quest),
+              _resizeHandle(),
+              _tabBar(),
               Expanded(child: _activeView(context)),
             ],
           ),
@@ -175,7 +173,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
     );
   }
 
-  Widget _resizeHandle(QuestColors quest) => MouseRegion(
+  Widget _resizeHandle() => MouseRegion(
     cursor: SystemMouseCursors.resizeRow,
     child: GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -192,7 +190,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
             width: 36,
             height: 3,
             decoration: BoxDecoration(
-              color: quest.border,
+              color: const Color(0xFF333333),
               borderRadius: BorderRadius.circular(999),
             ),
           ),
@@ -201,7 +199,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
     ),
   );
 
-  Widget _tabBar(QuestColors quest) => Padding(
+  Widget _tabBar() => Padding(
     padding: const EdgeInsets.fromLTRB(10, 0, 6, 4),
     child: Row(
       children: [
@@ -224,12 +222,14 @@ class _TerminalPanelState extends State<TerminalPanel> {
         ),
         IconButton(
           tooltip: 'New terminal',
+          color: const Color(0xFFCCCCCC),
           visualDensity: VisualDensity.compact,
           onPressed: _addTab,
           icon: const Icon(Icons.add, size: 20),
         ),
         IconButton(
           tooltip: 'Hide terminal',
+          color: const Color(0xFFCCCCCC),
           visualDensity: VisualDensity.compact,
           onPressed: widget.onClose,
           icon: const Icon(Icons.keyboard_arrow_down, size: 20),
@@ -240,7 +240,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
 
   Widget _activeView(BuildContext context) {
     if (_tabs.isEmpty) return const SizedBox();
-    final dark = Theme.of(context).brightness == Brightness.dark;
+
     // Every tab stays built so its shell keeps its size and scrollback;
     // only the active one is shown.
     return IndexedStack(
@@ -257,7 +257,7 @@ class _TerminalPanelState extends State<TerminalPanel> {
                 key: ObjectKey(tab),
                 controller: tab.controller,
                 autofocus: widget.open,
-                theme: dark ? _darkTheme : _lightTheme,
+                theme: _powerShellTheme,
                 textStyle: const TerminalStyle(
                   fontFamily: 'Consolas',
                   fontSize: 13.5,
@@ -289,11 +289,10 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final quest = context.quest;
     return Padding(
       padding: const EdgeInsets.only(right: 4),
       child: Material(
-        color: selected ? quest.userBubble : Colors.transparent,
+        color: selected ? const Color(0xFF0C0C0C) : const Color(0xFF202020),
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -303,16 +302,26 @@ class _TabChip extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.terminal,
-                  size: 15,
-                  color: exited ? quest.removed : quest.muted,
+                Opacity(
+                  opacity: exited ? 0.5 : 1,
+                  child: Image.asset(
+                    'assets/icons/powershell.png',
+                    width: 16,
+                    height: 16,
+                  ),
                 ),
                 const SizedBox(width: 6),
-                Text(title, style: const TextStyle(fontSize: 13)),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFFF2F2F2),
+                  ),
+                ),
                 const SizedBox(width: 2),
                 IconButton(
                   tooltip: 'Close $title',
+                  color: const Color(0xFFCCCCCC),
                   visualDensity: VisualDensity.compact,
                   iconSize: 15,
                   constraints: const BoxConstraints(),
@@ -329,38 +338,12 @@ class _TabChip extends StatelessWidget {
   }
 }
 
-/// A light terminal like Claude's, readable on the app's white surface.
-const _lightTheme = TerminalTheme(
-  cursor: Color(0xFF2B2B2B),
-  selection: Color(0x556B4FBB),
-  foreground: Color(0xFF1F1F1F),
-  background: Color(0xFFFFFFFF),
-  black: Color(0xFF1F1F1F),
-  red: Color(0xFFC0392B),
-  green: Color(0xFF2E8B57),
-  yellow: Color(0xFF9A6700),
-  blue: Color(0xFF2F6FD1),
-  magenta: Color(0xFF8E44AD),
-  cyan: Color(0xFF13808C),
-  white: Color(0xFF8C8C8C),
-  brightBlack: Color(0xFF6E6E6E),
-  brightRed: Color(0xFFE04B3A),
-  brightGreen: Color(0xFF2FA866),
-  brightYellow: Color(0xFFB7791F),
-  brightBlue: Color(0xFF3B82F6),
-  brightMagenta: Color(0xFF6B4FBB),
-  brightCyan: Color(0xFF1597A6),
-  brightWhite: Color(0xFF3A3A3A),
-  searchHitBackground: Color(0xFFFFE58F),
-  searchHitBackgroundCurrent: Color(0xFFFFC53D),
-  searchHitForeground: Color(0xFF000000),
-);
-
-const _darkTheme = TerminalTheme(
-  cursor: Color(0xFFE6E6E6),
-  selection: Color(0x66A48BEA),
-  foreground: Color(0xFFDCDCDC),
-  background: Color(0xFF252422),
+// Fixed PowerShell palette in both app themes.
+const _powerShellTheme = TerminalTheme(
+  cursor: Color(0xFFFFFFFF),
+  selection: Color(0x80FFFFFF),
+  foreground: Color(0xFFCCCCCC),
+  background: Color(0xFF0C0C0C),
   black: Color(0xFF1C1B1A),
   red: Color(0xFFE57368),
   green: Color(0xFF5FC48A),
@@ -368,7 +351,7 @@ const _darkTheme = TerminalTheme(
   blue: Color(0xFF6CA7F0),
   magenta: Color(0xFFC59BE8),
   cyan: Color(0xFF5BC0C8),
-  white: Color(0xFFDCDCDC),
+  white: Color(0xFFCCCCCC),
   brightBlack: Color(0xFF8A8580),
   brightRed: Color(0xFFF28B82),
   brightGreen: Color(0xFF81D9A5),
