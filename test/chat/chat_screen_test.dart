@@ -3,19 +3,59 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_event.dart';
 import 'package:quest_table/chat/chat_controller.dart';
 import 'package:quest_table/chat/chat_item.dart';
+import 'package:quest_table/chat/demo_conversation.dart';
+import 'package:quest_table/chat/quest_session.dart';
 import 'package:quest_table/main.dart';
+import 'package:quest_table/roles/role_config.dart';
+
+import '../support/fake_process.dart';
 
 void main() {
-  Future<ChatController> pumpApp(WidgetTester tester) async {
+  const role = RoleConfig(
+    name: 'Developer',
+    order: [AgentTool.codex, AgentTool.claude],
+    sharedInstructions: '',
+    responsibilities: '',
+    tuning: {},
+  );
+
+  /// The preview app with the sample conversation.
+  Future<ChatController> pumpApp(
+    WidgetTester tester, {
+    bool preview = true,
+  }) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final chat = ChatController(isPreview: true);
-    await tester.pumpWidget(QuestTableApp(chat: chat));
+    final chat = ChatController(isPreview: preview);
+    if (preview) loadDemoConversation(chat);
+    final session = QuestSession(
+      chat: chat,
+      role: role,
+      locator: FakeLocator(),
+      starter: FakeStarter((_, _) => FakeProcess()).start,
+    );
+    await tester.pumpWidget(QuestTableApp(session: session));
     await tester.pumpAndSettle();
     return chat;
   }
+
+  testWidgets('without a project the composer asks for one', (tester) async {
+    await pumpApp(tester, preview: false);
+
+    expect(find.text('Choose a project'), findsOneWidget);
+    expect(
+      find.text('Choose a project folder at the top first…'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
+    final send = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.arrow_upward),
+    );
+    expect(send.onPressed, isNull);
+  });
 
   /// Puts Codex in charge and out of usage, so the limit card shows.
   Future<void> limitCodex(WidgetTester tester, ChatController chat) async {

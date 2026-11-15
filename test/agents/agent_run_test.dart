@@ -1,0 +1,186 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:quest_table/agents/agent_event.dart';
+import 'package:quest_table/agents/agent_run.dart';
+import 'package:quest_table/agents/tool_locator.dart';
+import 'package:quest_table/chat/chat_item.dart';
+import 'package:quest_table/roles/role_config.dart';
+
+import '../support/fake_process.dart';
+
+RoleConfig loadDeveloperRole() => RoleConfig.parse(
+  common: File('config/roles/_common.yaml').readAsStringSync(),
+  role: File('config/roles/developer.yaml').readAsStringSync(),
+);
+
+void main() {
+  group('role config (config/roles/developer.yaml)', () {
+    final role = loadDeveloperRole();
+
+    test('reads name, order and per-tool tuning', () {
+      expect(role.name, 'Developer');
+      expect(role.order, [AgentTool.codex, AgentTool.claude]);
+      final claude = role.tuningFor(AgentTool.claude);
+      expect(claude.permissionMode, 'acceptEdits');
+      expect(claude.allowedTools, contains('Bash(flutter *)'));
+      final codex = role.tuningFor(AgentTool.codex);
+      expect(codex.sandbox, 'workspace-write');
+      expect(codex.reasoningEffort, 'medium');
+    });
+
+    test('combines shared rules, responsibilities and tool instructions', () {
+      final claude = role.instructionsFor(AgentTool.claude);
+      expect(claude, contains('STATUS: DONE'));
+      expect(claude, contains('## Your role: Developer'));
+      expect(claude, contains('You own the whole task'));
+      expect(claude, contains('taking over from Codex'));
+      expect(role.instructionsFor(AgentTool.codex), contains(r'$handoff'));
+    });
+  });
+
+  group('AgentCommand', () {
+    final role = loadDeveloperRole();
+
+    test('Claude: prompt right after -p, allowed tools last, resume', () {
+      final args = AgentCommand.claude(
+        executable: 'claude.exe',
+        prompt: 'Fix "the" bug & test',
+        role: role,
+        resumeSessionId: 's1',
+      ).arguments;
+
+      expect(args.take(2), ['-p', 'Fix "the" bug & test']);
+      expect(args, containsAllInOrder(['--output-format', 'stream-json']));
+      expect(args, containsAllInOrder(['--permission-mode', 'acceptEdits']));
+      expect(args, containsAllInOrder(['--resume', 's1']));
+      expect(args[args.length - 2], '--allowedTools');
+      expect(args.last, contains('Bash(flutter *)'));
+      final system = args[args.indexOf('--append-system-prompt') + 1];
+      expect(system, contains('## Your role: Developer'));
+    });
+
+    test('Codex: new run puts the role instructions in the prompt', () {
+      final args = AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'Add a settings screen',
+        role: role,
+      ).arguments;
+
+      expect(args.first, 'exec');
+      expect(
+        args,
+        containsAllInOrder(['-c', 'sandbox_mode="workspace-write"']),
+      );
+      expect(
+        args,
+        containsAllInOrder(['-c', 'model_reasoning_effort="medium"']),
+      );
+      expect(args.last, startsWith('You are one role'));
+      expect(args.last, endsWith('---\n\nAdd a settings screen'));
+    });
+
+    test('Codex: resumed run passes the session id and the bare prompt', () {
+      final args = AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'Now add tests',
+        role: role,
+        resumeSessionId: 't1',
+      ).arguments;
+
+      expect(args.take(2), ['exec', 'resume']);
+      expect(args.sublist(args.length - 2), ['t1', 'Now add tests']);
+    });
+
+    test('a prompt starting with - is not read as an option', () {
+      final args = AgentCommand.claude(
+        executable: 'claude.exe',
+        prompt: '--help me',
+        role: role,
+      ).arguments;
+      expect(args[1], ' --help me');
+    });
+  });
+
+  group('AgentRun', () {
+    Future<List<AgentEvent>> run(AgentTool tool, FakeProcess process) async {
+      final run = await AgentRun.start(
+        tool: tool,
+        command: const AgentCommand('x.exe', []),
+        workingDirectory: '.',
+        starter: FakeStarter((_, _) => process).start,
+      );
+      return run.events.toList();
+    }
+
+    test('streams a captured Claude run', () async {
+      final events = await run(
+        AgentTool.claude,
+        FakeProcess.fixture('claude_success.jsonl'),
+      );
+      expect(events.first, isA<SessionStarted>());
+      expect((events.last as RunFinished).text, 'hi');
+      expect(events.whereType<RunFinished>(), hasLength(1));
+    });
+
+    test('streams a captured Codex usage-limit run', () async {
+      final events = await run(
+        AgentTool.codex,
+        FakeProcess.fixture('codex_usage_limit.jsonl', exitCode: 1),
+      );
+      expect(events.whereType<RateLimitStatus>().single.isLimited, isTrue);
+      expect((events.last as RunFinished).isError, isTrue);
+    });
+
+    test('a process that exits without a result still finishes', () async {
+      final events = await run(
+        AgentTool.claude,
+        FakeProcess(stderrText: 'error: unknown option\n', exitCode: 2),
+      );
+      final finished = events.single as RunFinished;
+      expect(finished.isError, isTrue);
+      expect(finished.text, 'error: unknown option');
+    });
+
+    test('stop kills the process and finishes the stream', () async {
+      final process = FakeProcess(
+        stdoutLines: ['{"type":"thread.started","thread_id":"t1"}'],
+        runUntilKilled: true,
+      );
+      final run = await AgentRun.start(
+        tool: AgentTool.codex,
+        command: const AgentCommand('x.exe', []),
+        workingDirectory: '.',
+        starter: FakeStarter((_, _) => process).start,
+      );
+      final events = run.events.toList();
+      await Future<void>.delayed(Duration.zero);
+      run.stop();
+
+      final finished = (await events).last as RunFinished;
+      expect(process.killed, isTrue);
+      expect(finished.isError, isTrue);
+      expect(finished.text, 'Stopped.');
+    });
+  });
+
+  group('codexPathFromConfig', () {
+    test('reads single- and double-quoted paths', () {
+      expect(
+        codexPathFromConfig(r"CODEX_CLI_PATH = 'C:\Program Files\x\codex.exe'"),
+        r'C:\Program Files\x\codex.exe',
+      );
+      expect(
+        codexPathFromConfig(r'CODEX_CLI_PATH = "C:\\Apps\\codex.exe"'),
+        r'C:\Apps\codex.exe',
+      );
+      expect(codexPathFromConfig('model = "x"'), isNull);
+    });
+
+    test('locator returns null without the environment it needs', () {
+      final locator = ToolLocator(environment: const {});
+      expect(locator.claude(), isNull);
+      expect(locator.codex(), isNull);
+    });
+  });
+}

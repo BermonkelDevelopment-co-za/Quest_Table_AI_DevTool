@@ -1,8 +1,10 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
+import 'quest_session.dart';
 import 'widgets/chat_entries.dart';
 import 'widgets/composer.dart';
 import 'widgets/limit_card.dart';
@@ -12,14 +14,9 @@ import 'widgets/step_group_tile.dart';
 /// The main chat: a header, the conversation in a centred column, and the
 /// limit card and prompt box at the bottom.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({
-    required this.controller,
-    required this.projectName,
-    super.key,
-  });
+  const ChatScreen({required this.session, super.key});
 
-  final ChatController controller;
-  final String projectName;
+  final QuestSession session;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -27,46 +24,50 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   static const _columnWidth = 780.0;
-  ChatController get _chat => widget.controller;
+
+  QuestSession get _session => widget.session;
+  ChatController get _chat => widget.session.chat;
 
   @override
   void initState() {
     super.initState();
     _chat.addListener(_onChange);
+    _session.addListener(_onChange);
   }
 
   @override
   void dispose() {
     _chat.removeListener(_onChange);
+    _session.removeListener(_onChange);
     super.dispose();
   }
 
   void _onChange() => setState(() {});
 
-  void _send(String text) {
-    _chat.addPrompt(text);
-    // Running agents isn't wired up yet; say so instead of pretending.
-    _chat.addSystemNote(
-      "Agents aren't connected yet, so this quest wasn't sent anywhere.",
+  Future<void> _pickProject() async {
+    if (_session.isBusy || _chat.isPreview) return;
+    final dir = await getDirectoryPath(
+      confirmButtonText: 'Open project',
+      initialDirectory: _session.projectDir,
     );
-  }
-
-  void _handOver(LimitNotice notice) {
-    _chat.handOver(
-      from: notice.agent,
-      to: notice.agent.other,
-      reason: '${notice.agent.label} ran out of usage',
-    );
+    if (dir != null) _session.openProject(dir);
   }
 
   @override
   Widget build(BuildContext context) {
     final notice = _chat.limitNotice;
+    final hasProject = _session.projectDir != null || _chat.isPreview;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
-            _Header(projectName: widget.projectName, chat: _chat),
+            _Header(
+              projectName: _chat.isPreview
+                  ? 'quest_table'
+                  : _session.projectName ?? 'Choose a project',
+              chat: _chat,
+              onPickProject: _pickProject,
+            ),
             Expanded(
               // Reversed so the chat opens at the newest message and stays
               // there as new messages arrive.
@@ -89,10 +90,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   children: [
-                    if (notice != null) ...[
+                    if (notice != null && !_session.isBusy) ...[
                       LimitCard(
                         notice: notice,
-                        onHandOver: () => _handOver(notice),
+                        onHandOver: _session.handOver,
                         onDismiss: _chat.dismissLimitNotice,
                       ),
                       const SizedBox(height: 10),
@@ -100,9 +101,14 @@ class _ChatScreenState extends State<ChatScreen> {
                     Composer(
                       agent: _chat.activeAgent,
                       role: _chat.role,
-                      enabled: !_chat.isRunning,
+                      enabled: hasProject,
+                      isRunning: _session.isBusy,
+                      onStop: _session.stop,
+                      hintText: hasProject
+                          ? null
+                          : 'Choose a project folder at the top first…',
                       onAgentChanged: _chat.selectAgent,
-                      onSend: _send,
+                      onSend: _session.send,
                     ),
                   ],
                 ),
@@ -147,6 +153,9 @@ class _ChatScreenState extends State<ChatScreen> {
           entries.add(SystemNoteLine(item));
       }
     }
+    if (_session.isBusy && _chat.items.isNotEmpty) {
+      entries.add(_WorkingLine(agent: _chat.activeAgent));
+    }
     return entries;
   }
 
@@ -165,11 +174,45 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 }
 
+/// "Claude is working…" while a run is in progress.
+class _WorkingLine extends StatelessWidget {
+  const _WorkingLine({required this.agent});
+
+  final AgentTool agent;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return Row(
+      children: [
+        SizedBox(
+          width: 13,
+          height: 13,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.8,
+            color: quest.accent,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          '${agent.label} is working…',
+          style: TextStyle(fontSize: 13.5, color: quest.muted),
+        ),
+      ],
+    );
+  }
+}
+
 class _Header extends StatelessWidget {
-  const _Header({required this.projectName, required this.chat});
+  const _Header({
+    required this.projectName,
+    required this.chat,
+    required this.onPickProject,
+  });
 
   final String projectName;
   final ChatController chat;
+  final VoidCallback onPickProject;
 
   @override
   Widget build(BuildContext context) {
@@ -181,13 +224,31 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.folder_outlined, size: 18, color: quest.accent),
-          const SizedBox(width: 8),
-          Text(
-            projectName,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: onPickProject,
+            child: Tooltip(
+              message: 'Open a project folder',
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.folder_outlined, size: 18, color: quest.accent),
+                    const SizedBox(width: 8),
+                    Text(
+                      projectName,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Icon(Icons.expand_more, size: 18, color: quest.muted),
+                  ],
+                ),
+              ),
+            ),
           ),
-          Icon(Icons.expand_more, size: 18, color: quest.muted),
           if (chat.isPreview) ...[
             const SizedBox(width: 12),
             Container(

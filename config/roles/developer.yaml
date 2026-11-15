@@ -44,7 +44,7 @@ tuning:
       When the app tells you usage is running low, finish your current action and run $handoff.
   claude:
     permission_mode: acceptEdits
-    allowed_tools: [Read, Glob, Grep, Edit, Write, "Bash(flutter *)", "Bash(dart *)", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)"]
+    allowed_tools: [Read, Glob, Grep, Edit, Write, "Bash(flutter *)", "Bash(dart *)", "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)"]
     extra_instructions: |
-      You are taking over from Codex. Before writing any code, read HANDOFF.md and
+      If you are taking over from Codex: before writing any code, read HANDOFF.md and
       `git diff HEAD~1` and check the unfinished work.

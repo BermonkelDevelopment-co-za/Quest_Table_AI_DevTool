@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import '../../theme/app_theme.dart';
 import '../chat_item.dart';
 
-/// The prompt box: Enter sends, Shift+Enter adds a new line.
+/// The prompt box: Enter sends, Shift+Enter adds a new line. While an agent
+/// is working, the send button becomes a stop button.
 class Composer extends StatefulWidget {
   const Composer({
     required this.agent,
@@ -12,6 +13,9 @@ class Composer extends StatefulWidget {
     required this.enabled,
     required this.onAgentChanged,
     required this.onSend,
+    this.isRunning = false,
+    this.onStop,
+    this.hintText,
     super.key,
   });
 
@@ -20,6 +24,11 @@ class Composer extends StatefulWidget {
   final bool enabled;
   final ValueChanged<AgentTool> onAgentChanged;
   final ValueChanged<String> onSend;
+  final bool isRunning;
+  final VoidCallback? onStop;
+
+  /// Overrides the default "Give your … a quest…" hint.
+  final String? hintText;
 
   @override
   State<Composer> createState() => _ComposerState();
@@ -42,7 +51,8 @@ class _ComposerState extends State<Composer> {
     super.dispose();
   }
 
-  bool get _canSend => widget.enabled && _controller.text.trim().isNotEmpty;
+  bool get _canSend =>
+      widget.enabled && !widget.isRunning && _controller.text.trim().isNotEmpty;
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent &&
@@ -87,6 +97,7 @@ class _ComposerState extends State<Composer> {
             style: const TextStyle(fontSize: 15, height: 1.5),
             decoration: InputDecoration.collapsed(
               hintText:
+                  widget.hintText ??
                   'Give your ${widget.agent.label} ${widget.role} a quest…',
               hintStyle: TextStyle(color: quest.muted),
             ),
@@ -96,6 +107,7 @@ class _ComposerState extends State<Composer> {
             children: [
               PopupMenuButton<AgentTool>(
                 tooltip: 'Choose the tool',
+                enabled: !widget.isRunning,
                 initialValue: widget.agent,
                 onSelected: widget.onAgentChanged,
                 itemBuilder: (_) => [
@@ -111,17 +123,30 @@ class _ComposerState extends State<Composer> {
               const SizedBox(width: 6),
               _Chip(icon: Icons.shield_outlined, label: widget.role),
               const Spacer(),
-              IconButton.filled(
-                tooltip: 'Send (Enter)',
-                onPressed: _canSend ? _send : null,
-                style: IconButton.styleFrom(
-                  backgroundColor: quest.accent,
-                  foregroundColor: quest.onAccent,
-                  disabledBackgroundColor: quest.accent.withValues(alpha: 0.35),
-                  disabledForegroundColor: quest.onAccent,
+              if (widget.isRunning)
+                IconButton.filled(
+                  tooltip: 'Stop',
+                  onPressed: widget.onStop,
+                  style: IconButton.styleFrom(
+                    backgroundColor: quest.accent,
+                    foregroundColor: quest.onAccent,
+                  ),
+                  icon: const Icon(Icons.stop_rounded, size: 20),
+                )
+              else
+                IconButton.filled(
+                  tooltip: 'Send (Enter)',
+                  onPressed: _canSend ? _send : null,
+                  style: IconButton.styleFrom(
+                    backgroundColor: quest.accent,
+                    foregroundColor: quest.onAccent,
+                    disabledBackgroundColor: quest.accent.withValues(
+                      alpha: 0.35,
+                    ),
+                    disabledForegroundColor: quest.onAccent,
+                  ),
+                  icon: const Icon(Icons.arrow_upward, size: 20),
                 ),
-                icon: const Icon(Icons.arrow_upward, size: 20),
-              ),
             ],
           ),
         ],

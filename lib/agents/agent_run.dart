@@ -1,0 +1,194 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import '../chat/chat_item.dart';
+import '../roles/role_config.dart';
+import 'agent_event.dart';
+import 'claude/claude_stream_parser.dart';
+import 'codex/codex_stream_parser.dart';
+
+/// Starts a process. Swapped for a fake in tests.
+typedef ProcessStarter =
+    Future<Process> Function(
+      String executable,
+      List<String> arguments, {
+      String? workingDirectory,
+    });
+
+Future<Process> _startProcess(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+}) => Process.start(executable, arguments, workingDirectory: workingDirectory);
+
+/// The program and arguments for one run.
+class AgentCommand {
+  const AgentCommand(this.executable, this.arguments);
+
+  final String executable;
+  final List<String> arguments;
+
+  /// A quest for Claude Code. The prompt goes right after `-p`, because
+  /// `--allowedTools` takes every argument that follows it.
+  factory AgentCommand.claude({
+    required String executable,
+    required String prompt,
+    required RoleConfig role,
+    String? resumeSessionId,
+  }) {
+    final tuning = role.tuningFor(AgentTool.claude);
+    return AgentCommand(executable, [
+      '-p',
+      _safePrompt(prompt),
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--append-system-prompt',
+      role.instructionsFor(AgentTool.claude),
+      if (tuning.permissionMode case final mode?) ...[
+        '--permission-mode',
+        mode,
+      ],
+      if (resumeSessionId != null) ...['--resume', resumeSessionId],
+      if (tuning.allowedTools.isNotEmpty) ...[
+        '--allowedTools',
+        tuning.allowedTools.join(','),
+      ],
+    ]);
+  }
+
+  /// `claude -p "/usage"`: answered locally, costs no tokens.
+  factory AgentCommand.claudeUsage(String executable) => AgentCommand(
+    executable,
+    const ['-p', '/usage', '--output-format', 'stream-json', '--verbose'],
+  );
+
+  /// A quest for Codex. New runs get the role instructions in front of the
+  /// prompt; resumed runs already have them in the session.
+  factory AgentCommand.codex({
+    required String executable,
+    required String prompt,
+    required RoleConfig role,
+    String? resumeSessionId,
+  }) {
+    final tuning = role.tuningFor(AgentTool.codex);
+    final options = [
+      '--json',
+      '--skip-git-repo-check',
+      // -c works for both new and resumed runs (resume has no --sandbox).
+      if (tuning.sandbox case final sandbox?) ...[
+        '-c',
+        'sandbox_mode="$sandbox"',
+      ],
+      if (tuning.reasoningEffort case final effort?) ...[
+        '-c',
+        'model_reasoning_effort="$effort"',
+      ],
+    ];
+    if (resumeSessionId != null) {
+      return AgentCommand(executable, [
+        'exec',
+        'resume',
+        ...options,
+        resumeSessionId,
+        _safePrompt(prompt),
+      ]);
+    }
+    return AgentCommand(executable, [
+      'exec',
+      ...options,
+      _safePrompt('${role.instructionsFor(AgentTool.codex)}\n\n---\n\n$prompt'),
+    ]);
+  }
+
+  /// A prompt starting with "-" would be read as an option.
+  static String _safePrompt(String prompt) =>
+      prompt.startsWith('-') ? ' $prompt' : prompt;
+}
+
+/// One running agent process, turned into a stream of [AgentEvent]s.
+///
+/// The stream always ends with a [RunFinished], also when the process crashes,
+/// is stopped, or exits without reporting a result.
+class AgentRun {
+  AgentRun._(this.tool, this._process);
+
+  final AgentTool tool;
+  final Process _process;
+  final _events = StreamController<AgentEvent>();
+  bool _finished = false;
+  bool _stopped = false;
+
+  Stream<AgentEvent> get events => _events.stream;
+
+  static Future<AgentRun> start({
+    required AgentTool tool,
+    required AgentCommand command,
+    required String workingDirectory,
+    ProcessStarter starter = _startProcess,
+  }) async {
+    final process = await starter(
+      command.executable,
+      command.arguments,
+      workingDirectory: workingDirectory,
+    );
+    // Codex waits for extra input on stdin otherwise.
+    unawaited(process.stdin.close());
+    return AgentRun._(tool, process).._listen();
+  }
+
+  void _listen() {
+    final parse = switch (tool) {
+      AgentTool.claude => const ClaudeStreamParser().parseLine,
+      AgentTool.codex => CodexStreamParser().parseLine,
+    };
+    final stderr = StringBuffer();
+
+    final stdoutDone = _process.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .forEach((line) {
+          for (final event in parse(line)) {
+            if (event is RunFinished) _finished = true;
+            _events.add(event);
+          }
+        });
+    final stderrDone = _process.stderr
+        .transform(utf8.decoder)
+        .forEach(stderr.write);
+
+    Future.wait([stdoutDone, stderrDone, _process.exitCode]).then(
+      (results) => _close(results[2] as int, stderr.toString()),
+      onError: (Object error) => _close(-1, '$error'),
+    );
+  }
+
+  void _close(int exitCode, String stderr) {
+    if (!_finished) {
+      _events.add(
+        RunFinished(
+          isError: true,
+          text: _stopped
+              ? 'Stopped.'
+              : _lastLines(stderr) ??
+                    '${tool.label} exited with code $exitCode without a result.',
+          usage: TokenUsage.zero,
+        ),
+      );
+    }
+    _events.close();
+  }
+
+  /// Stops the run. The stream still ends with a [RunFinished].
+  void stop() {
+    _stopped = true;
+    _process.kill();
+  }
+
+  static String? _lastLines(String text) {
+    final lines = text.trim().split('\n').where((l) => l.trim().isNotEmpty);
+    if (lines.isEmpty) return null;
+    return lines.skip(lines.length > 5 ? lines.length - 5 : 0).join('\n');
+  }
+}
