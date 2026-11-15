@@ -9,6 +9,7 @@ import 'quest_session.dart';
 import 'widgets/chat_entries.dart';
 import 'widgets/composer.dart';
 import 'widgets/insights_panel.dart';
+import 'widgets/quest_sidebar.dart';
 import 'widgets/limit_card.dart';
 import 'widgets/message_markdown.dart';
 import 'widgets/step_group_tile.dart';
@@ -33,6 +34,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _chatGptOpened = false;
 
   bool _insightsOpen = false;
+  bool _sidebarOpen = false;
 
   QuestSession get _session => widget.session;
   ChatController get _chat => widget.session.chat;
@@ -83,6 +85,9 @@ class _ChatScreenState extends State<ChatScreen> {
               onPickProject: _pickProject,
               tab: _tab,
               onTabChanged: _selectTab,
+              sidebarOpen: _sidebarOpen,
+              onToggleSidebar: () =>
+                  setState(() => _sidebarOpen = !_sidebarOpen),
               insightsOpen: _insightsOpen,
               onToggleInsights: () =>
                   setState(() => _insightsOpen = !_insightsOpen),
@@ -95,6 +100,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 children: [
                   Row(
                     children: [
+                      QuestSidebar(
+                        session: _session,
+                        open: _sidebarOpen,
+                        onOpenProject: _pickProject,
+                      ),
                       Expanded(child: _questView(context, notice, hasProject)),
                       InsightsPanel(session: _session, open: _insightsOpen),
                     ],
@@ -263,6 +273,8 @@ class _Header extends StatelessWidget {
     required this.projectName,
     required this.chat,
     required this.onPickProject,
+    required this.sidebarOpen,
+    required this.onToggleSidebar,
     required this.tab,
     required this.onTabChanged,
     required this.insightsOpen,
@@ -272,6 +284,8 @@ class _Header extends StatelessWidget {
   final String projectName;
   final ChatController chat;
   final VoidCallback onPickProject;
+  final bool sidebarOpen;
+  final VoidCallback onToggleSidebar;
   final _Tab tab;
   final ValueChanged<_Tab> onTabChanged;
   final bool insightsOpen;
@@ -295,6 +309,18 @@ class _Header extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Row(
                 children: [
+                  IconButton(
+                    tooltip: sidebarOpen ? 'Hide quests' : 'Show quests',
+                    isSelected: sidebarOpen,
+                    onPressed: tab == _Tab.quests ? onToggleSidebar : null,
+                    icon: const Icon(Icons.menu, size: 20),
+                    selectedIcon: Icon(
+                      Icons.menu_open,
+                      size: 20,
+                      color: quest.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: onPickProject,

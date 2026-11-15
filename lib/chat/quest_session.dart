@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../agents/agent_event.dart';
+import '../agents/agent_event_json.dart';
 import '../agents/agent_run.dart';
 import '../agents/claude/claude_usage_report.dart';
 import '../agents/tool_locator.dart';
+import '../history/quest_store.dart';
 import '../roles/role_config.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
@@ -21,6 +23,7 @@ class QuestSession extends ChangeNotifier {
     this.starter,
     BranchReader? branchReader,
     FileOpener? fileOpener,
+    this.store,
   }) : roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
        _openFile = fileOpener ?? _openWithWindows,
@@ -37,10 +40,19 @@ class QuestSession extends ChangeNotifier {
 
   /// Starts processes; replaced by a fake in tests.
   final ProcessStarter? starter;
+
+  /// Where quests are saved; null keeps nothing.
+  final QuestStore? store;
+
+  String? _questId;
+
+  /// The saved quest shown in the chat, or null before the first prompt.
+  String? get questId => _questId;
   final BranchReader _readBranch;
   final FileOpener _openFile;
 
   String? _branch;
+  String? _branchDir;
 
   /// The project's current git branch, or null when unknown or not a repo.
   String? get branch => chat.isPreview ? 'master' : _branch;
@@ -65,26 +77,110 @@ class QuestSession extends ChangeNotifier {
     return parts.isEmpty ? dir : parts.last;
   }
 
+  /// Opens a project folder with a fresh, empty quest.
   void openProject(String dir) {
     if (isBusy) return;
-    _projectDir = dir;
-    _branch = null;
-    _sessionIds.clear();
-    _lastQuest = null;
-    chat
-      ..resetStats()
-      ..addSystemNote('Working in $dir');
+    _startFresh(dir);
+    store?.touchProject(dir);
+    chat.addSystemNote('Working in $dir');
     notifyListeners();
     unawaited(refreshClaudeUsage());
     unawaited(refreshBranch());
+  }
+
+  /// Starts a new quest in the same project: an empty chat, and the agents
+  /// start new sessions instead of continuing the old ones.
+  void newQuest() {
+    final dir = _projectDir;
+    if (isBusy || dir == null) return;
+    _startFresh(dir);
+    chat.addSystemNote('New quest in $dir');
+    notifyListeners();
+  }
+
+  /// Reopens a saved quest: its project, its chat, and each agent's session
+  /// so follow-up prompts continue where they stopped.
+  void openQuest(QuestSummary quest) {
+    final store = this.store;
+    if (isBusy || store == null) return;
+    final entries = store.load(quest.id);
+    final sameProject =
+        _projectDir != null && samePath(_projectDir!, quest.project);
+    _startFresh(quest.project);
+    _questId = quest.id;
+    store.touchProject(quest.project);
+    _replay(entries);
+    notifyListeners();
+    if (!sameProject) {
+      unawaited(refreshClaudeUsage());
+      unawaited(refreshBranch());
+    }
+  }
+
+  void _startFresh(String dir) {
+    _projectDir = dir;
+    if (!samePath(dir, _branchDir ?? '')) _branch = null;
+    _sessionIds.clear();
+    _lastQuest = null;
+    _questId = null;
+    chat.clear();
+  }
+
+  /// Saves one entry to the current quest's log.
+  void _record(Map<String, Object?> entry) {
+    final id = _questId;
+    if (id != null) store?.append(id, entry);
+  }
+
+  /// A system note that's also saved with the quest.
+  void _note(String text) {
+    chat.addSystemNote(text);
+    _record({'t': 'note', 'text': text});
+  }
+
+  /// Rebuilds the chat from a saved log, without running anything.
+  void _replay(List<Map<String, Object?>> entries) {
+    for (final entry in entries) {
+      AgentTool? tool(String key) =>
+          AgentTool.values.where((t) => t.name == entry[key]).firstOrNull;
+      switch (entry['t']) {
+        case 'role':
+          final match = roles.where((r) => r.name == entry['name']);
+          if (match.isNotEmpty) chat.setRole(match.first);
+        case 'prompt':
+          final agent = tool('agent');
+          if (agent != null) chat.selectAgent(agent);
+          final text = '${entry['text'] ?? ''}';
+          chat.addPrompt(text);
+          _lastQuest = text;
+        case 'note':
+          chat.addSystemNote('${entry['text'] ?? ''}');
+        case 'handover':
+          final from = tool('from');
+          final to = tool('to');
+          if (from != null && to != null) {
+            chat.handOver(from: from, to: to, reason: '${entry['reason']}');
+          }
+        case 'event':
+          final agent = tool('tool');
+          final event = eventFromJson(entry['e']);
+          if (agent == null || event == null) continue;
+          if (event is SessionStarted) {
+            _sessionIds[(role.name, agent)] = event.sessionId;
+          }
+          chat.applyEvent(agent, event);
+      }
+    }
+    chat.finishReplay();
   }
 
   /// Switches to another role, e.g. from the Developers to CLuhan.
   void selectRole(RoleConfig next) {
     if (isBusy || identical(next, role)) return;
     chat.setRole(next);
+    _record({'t': 'role', 'name': next.name});
     final speaker = chat.activeSpeaker;
-    chat.addSystemNote('Now talking to ${speaker.name} · ${speaker.role}');
+    _note('Now talking to ${speaker.name} · ${speaker.role}');
     notifyListeners();
   }
 
@@ -101,12 +197,26 @@ class QuestSession extends ChangeNotifier {
       );
       return;
     }
-    if (_projectDir == null) {
+    final dir = _projectDir;
+    if (dir == null) {
       chat.addSystemNote('Choose a project folder first.');
       return;
     }
+    _startQuestIfNeeded(dir, quest);
+    _record({'t': 'prompt', 'text': quest, 'agent': chat.activeAgent.name});
     _lastQuest = quest;
     await _runTool(chat.activeAgent, quest);
+  }
+
+  /// The first prompt creates the saved quest, titled after that prompt.
+  void _startQuestIfNeeded(String dir, String firstPrompt) {
+    final store = this.store;
+    if (_questId != null || store == null) return;
+    _questId = store
+        .createQuest(project: dir, title: questTitle(firstPrompt))
+        .id;
+    _record({'t': 'role', 'name': role.name});
+    notifyListeners();
   }
 
   /// Hands the quest to the other tool and lets it continue from HANDOFF.md.
@@ -121,13 +231,16 @@ class QuestSession extends ChangeNotifier {
       );
       return;
     }
-    chat.handOver(
-      from: from,
-      to: to,
-      reason: notice != null
-          ? '${role.speaker(from).name} ran out of usage'
-          : 'Handed over by you',
-    );
+    final reason = notice != null
+        ? '${role.speaker(from).name} ran out of usage'
+        : 'Handed over by you';
+    chat.handOver(from: from, to: to, reason: reason);
+    _record({
+      't': 'handover',
+      'from': from.name,
+      'to': to.name,
+      'reason': reason,
+    });
     final quest = _lastQuest;
     if (quest != null && _projectDir != null && !chat.isPreview) {
       await _runTool(to, continuationPrompt(from: from, quest: quest));
@@ -142,7 +255,7 @@ class QuestSession extends ChangeNotifier {
       AgentTool.codex => _locator.codex(),
     };
     if (executable == null) {
-      chat.addSystemNote(
+      _note(
         "Couldn't find ${tool.label} on this PC. "
         '${tool == AgentTool.claude ? 'Install it with npm and log in.' : 'Open the Codex app once so it records its path.'}',
       );
@@ -170,7 +283,7 @@ class QuestSession extends ChangeNotifier {
     try {
       run = await _start(tool, command, _projectDir!);
     } on ProcessException catch (error) {
-      chat.addSystemNote("Couldn't start ${tool.label}: ${error.message}");
+      _note("Couldn't start ${tool.label}: ${error.message}");
       return;
     }
 
@@ -182,6 +295,7 @@ class QuestSession extends ChangeNotifier {
         chat.setUsagePercent(tool, 100);
       }
       chat.applyEvent(tool, event);
+      _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
     }
     _run = null;
     notifyListeners();
@@ -226,6 +340,7 @@ class QuestSession extends ChangeNotifier {
     final branch = await _readBranch(dir);
     if (dir != _projectDir) return; // another project was opened meanwhile
     _branch = branch;
+    _branchDir = dir;
     notifyListeners();
   }
 
@@ -267,6 +382,17 @@ String displayOutputPath(String path, {String? projectDir}) {
   return full.toLowerCase().startsWith(prefix.toLowerCase())
       ? full.substring(prefix.length).replaceAll('\\', '/')
       : full;
+}
+
+/// A quest's title: the first line of its first prompt, shortened.
+String questTitle(String prompt) {
+  final line = prompt
+      .trim()
+      .split(RegExp(r'\r?\n'))
+      .first
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  return line.length <= 60 ? line : '${line.substring(0, 57).trimRight()}…';
 }
 
 /// Reads a folder's current git branch.

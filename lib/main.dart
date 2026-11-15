@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,6 +7,7 @@ import 'chat/chat_controller.dart';
 import 'chat/chat_screen.dart';
 import 'chat/demo_conversation.dart';
 import 'chat/quest_session.dart';
+import 'history/quest_store.dart';
 import 'roles/role_config.dart';
 import 'theme/app_theme.dart';
 
@@ -25,9 +28,40 @@ Future<void> main() async {
 
   runApp(
     QuestTableApp(
-      session: QuestSession(chat: chat, roles: roles),
+      session: QuestSession(chat: chat, roles: roles, store: _questStore()),
     ),
   );
+}
+
+/// Quests are saved in `%LOCALAPPDATA%\QuestTable\history`. The preview
+/// keeps a few sample entries in memory instead.
+QuestStore _questStore() {
+  if (_preview) {
+    final store = MemoryQuestStore();
+    for (final project in [
+      r'C:\flutterapps\racing_team_manager',
+      r'C:\flutterapps\pigeon_pedigree_pro',
+      r'C:\flutterapps\quest_table',
+    ]) {
+      store.touchProject(project);
+    }
+    store
+      ..createQuest(
+        project: r'C:\flutterapps\racing_team_manager',
+        title: 'Audit the racing team codebase',
+      )
+      ..createQuest(
+        project: r'C:\flutterapps\pigeon_pedigree_pro',
+        title: 'Build the pedigree scanner',
+      )
+      ..createQuest(
+        project: r'C:\flutterapps\quest_table',
+        title: 'Add a settings screen with a dark mode toggle.',
+      );
+    return store;
+  }
+  final localAppData = Platform.environment['LOCALAPPDATA'] ?? '.';
+  return FileQuestStore(Directory('$localAppData\\QuestTable\\history'));
 }
 
 class QuestTableApp extends StatelessWidget {

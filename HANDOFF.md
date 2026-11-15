@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 00:20
+Last updated by: Claude Code — 2026-11-16 00:31
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -31,6 +31,11 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   tokens, runs, last status, and output files (click opens with the default Windows app). 75 tests pass,
   checked in the web preview, Windows build works. Codex context shows "Unknown": its `exec --json` output has no
   context size.
+- **Quest history and sidebar**: every quest is saved as it happens (first prompt creates it and names it);
+  the left sidebar (menu button, top left) has New quest, Open project…, projects with their quests, and
+  Recents. Reopening a quest replays its log and restores each agent's session id, so follow-ups use
+  `--resume`. New quest = empty chat and fresh sessions. 86 tests pass, checked in the web preview, Windows
+  build works. Not yet used in the real Windows app.
 - Verified earlier: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
   (`QT_REAL=1 flutter test test/real`) created `hello.txt` with the Write tool, ended `STATUS: DONE`
   (66k tokens), and the usage pill updated.

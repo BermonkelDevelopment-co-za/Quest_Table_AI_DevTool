@@ -12,7 +12,8 @@ their output, refreshes Claude usage, and supports stop and a manual handover fr
 Two roles with characters: Developer (Codey on Codex, Clyde on Claude) and Legal Advisor (CLuhan on
 Claude), picked in the input box. A ChatGPT tab shows chatgpt.com in WebView2 (Bernard's own ChatGPT
 plan, no Codex usage, no API). An Insights panel slides in from the right with the environment and, per
-agent, usage, context, tokens, runs, last status and output files. Not built yet: automatic handover, `done_when` checks, retries,
+agent, usage, context, tokens, runs, last status and output files. Quests are saved and listed in a
+sidebar that slides in from the left (projects, their quests, recents). Not built yet: automatic handover, `done_when` checks, retries,
 committing, the Legal Advisor's triggers.
 
 ## Stack
@@ -64,10 +65,14 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   - `chat_controller.dart`, `chat_item.dart`: chat state built from events; each item stores its `Speaker`
     (character, role, avatar) so the chat stays right after a role switch
   - `agent_stats.dart`: per-tool stats for the Insights panel (runs, tokens, context, outputs, last status)
-  - `chat_screen.dart`, `widgets/` (incl. `insights_panel.dart`), `step_labels.dart`: the UI
+  - `chat_screen.dart`, `widgets/` (incl. `insights_panel.dart`, `quest_sidebar.dart`), `step_labels.dart`: the UI
   - `demo_conversation.dart`: sample quest for the preview and tests
 - `lib/chatgpt/chatgpt_tab.dart`: the ChatGPT tab (WebView2). Loads only when first opened; login is kept in
   `%LOCALAPPDATA%\QuestTable\WebView2`. The app can't read or send its messages.
+- `lib/history/quest_store.dart`: saved projects and quests. `FileQuestStore` writes
+  `%LOCALAPPDATA%\QuestTable\history\index.json` plus one `quests/<id>.jsonl` log per quest (role, prompts,
+  notes, handovers, agent events); reopening a quest replays the log. `MemoryQuestStore` for tests/preview.
+- `lib/agents/agent_event_json.dart`: agent events to and from JSON for the quest logs
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
   `support/fake_process.dart` (fake processes and locator), `fixtures/` (real captured CLI output,

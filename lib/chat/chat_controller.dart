@@ -62,6 +62,24 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Empties the chat for a new or reopened quest. Usage stays: it belongs
+  /// to the tools, not to a quest.
+  void clear() {
+    _items.clear();
+    _stats.clear();
+    _limitNotice = null;
+    _isRunning = false;
+    notifyListeners();
+  }
+
+  /// After replaying a saved quest: nothing is running any more, and an old
+  /// usage-limit notice is out of date.
+  void finishReplay() {
+    _isRunning = false;
+    _limitNotice = null;
+    notifyListeners();
+  }
+
   /// Switches the role; the role's first tool becomes active.
   void setRole(RoleConfig role) {
     if (identical(role, _role)) return;

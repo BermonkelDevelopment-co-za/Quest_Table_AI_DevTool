@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/chat/chat_controller.dart';
 import 'package:quest_table/chat/chat_item.dart';
@@ -294,6 +295,122 @@ void main() {
         displayOutputPath(r'D:\x.md', projectDir: r'C:\flutterapps\demo'),
         r'D:\x.md',
       );
+    });
+  });
+
+  group('quest history', () {
+    (QuestSession, FakeStarter, MemoryQuestStore) withStore() {
+      final store = MemoryQuestStore();
+      final starter = FakeStarter(realisticTools);
+      final session = QuestSession(
+        chat: ChatController(role: role),
+        roles: [role, legal],
+        locator: FakeLocator(),
+        starter: starter.start,
+        branchReader: (dir) async => 'main',
+        fileOpener: (path) async {},
+        store: store,
+      );
+      return (session, starter, store);
+    }
+
+    test('the first prompt saves a quest titled after it', () async {
+      final (session, _, store) = withStore();
+      session
+        ..openProject(r'C:\flutterapps\demo')
+        ..chat.selectAgent(AgentTool.claude);
+      expect(session.questId, isNull);
+      expect(store.projects.single.name, 'demo');
+
+      await session.send('Say hi\nand more detail');
+      await settle();
+
+      final quest = store.quests.single;
+      expect(quest.title, 'Say hi');
+      expect(session.questId, quest.id);
+      final kinds = store.load(quest.id).map((e) => e['t']).toList();
+      expect(kinds.take(2), ['role', 'prompt']);
+      expect(kinds, contains('event'));
+    });
+
+    test(
+      'reopening a quest rebuilds the chat and resumes the session',
+      () async {
+        final (session, starter, store) = withStore();
+        session
+          ..openProject(r'C:\flutterapps\demo')
+          ..chat.selectAgent(AgentTool.claude);
+        await session.send('Say hi');
+        await settle();
+        final quest = store.quests.single;
+
+        // Somewhere else, then back to the quest.
+        session.openProject(r'C:\flutterapps\other');
+        expect(session.chat.items.whereType<AgentReply>(), isEmpty);
+        session.openQuest(quest);
+
+        expect(session.projectDir, r'C:\flutterapps\demo');
+        expect(session.questId, quest.id);
+        expect(
+          session.chat.items.whereType<UserPrompt>().single.text,
+          'Say hi',
+        );
+        expect(session.chat.items.whereType<AgentReply>().single.text, 'hi');
+        expect(session.chat.isRunning, isFalse);
+        expect(session.chat.stats(AgentTool.claude).runs, 1);
+
+        await session.send('Again');
+        await settle();
+        final last = starter.started.lastWhere(
+          (p) => !p.arguments.contains('/usage'),
+        );
+        expect(last.arguments, contains('--resume'));
+      },
+    );
+
+    test('a new quest starts fresh sessions', () async {
+      final (session, starter, store) = withStore();
+      session
+        ..openProject(r'C:\flutterapps\demo')
+        ..chat.selectAgent(AgentTool.claude);
+      await session.send('First');
+      session.newQuest();
+      expect(session.questId, isNull);
+      expect(session.chat.items.whereType<UserPrompt>(), isEmpty);
+
+      await session.send('Second');
+      await settle();
+      expect(store.quests, hasLength(2));
+      final last = starter.started.lastWhere(
+        (p) => !p.arguments.contains('/usage'),
+      );
+      expect(last.arguments, isNot(contains('--resume')));
+    });
+
+    test('role switches and handovers are replayed', () async {
+      final (session, _, store) = withStore();
+      session.openProject(r'C:\flutterapps\demo');
+      await session.send('Add a settings screen'); // Codey hits the limit
+      await session.handOver(); // Clyde continues
+      await settle();
+      session.selectRole(legal);
+      final quest = store.quests.single;
+
+      session
+        ..openProject(r'C:\flutterapps\other')
+        ..openQuest(quest);
+
+      final handover = session.chat.items.whereType<HandoverNote>().single;
+      expect(handover.from.name, 'Codey');
+      expect(handover.to.name, 'Clyde');
+      expect(session.role.name, 'Legal Advisor');
+      // An old usage-limit notice isn't shown again.
+      expect(session.chat.limitNotice, isNull);
+    });
+
+    test('titles are the first line, shortened', () {
+      expect(questTitle('  Fix   the\tlogin \n more'), 'Fix the login');
+      expect(questTitle('x' * 80), '${'x' * 57}…');
     });
   });
 }

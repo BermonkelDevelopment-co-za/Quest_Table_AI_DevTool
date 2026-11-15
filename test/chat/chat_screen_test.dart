@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_event.dart';
 import 'package:quest_table/chat/chat_controller.dart';
@@ -200,5 +201,51 @@ void main() {
     await tester.tap(find.byTooltip('Hide insights'));
     await tester.pumpAndSettle();
     expect(find.text('Environment'), findsNothing);
+  });
+
+  testWidgets('the quest sidebar slides open with projects and quests', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final store = MemoryQuestStore()
+      ..touchProject(r'C:\flutterapps\pigeon_pedigree_pro')
+      ..touchProject(r'C:\flutterapps\quest_table');
+    store.createQuest(
+      project: r'C:\flutterapps\pigeon_pedigree_pro',
+      title: 'Build the pedigree scanner',
+    );
+    final session = QuestSession(
+      chat: ChatController(role: role),
+      roles: const [role, legal],
+      locator: FakeLocator(),
+      starter: FakeStarter((_, _) => FakeProcess()).start,
+      branchReader: (dir) async => 'main',
+      store: store,
+    );
+    await tester.pumpWidget(QuestTableApp(session: session));
+    await tester.pumpAndSettle();
+    expect(find.text('New quest'), findsNothing);
+
+    await tester.tap(find.byTooltip('Show quests'));
+    await tester.pumpAndSettle();
+    expect(find.text('New quest'), findsOneWidget);
+    expect(find.text('Open project…'), findsOneWidget);
+    expect(find.text('pigeon_pedigree_pro'), findsOneWidget);
+    expect(find.text('quest_table'), findsOneWidget);
+    // Under its project and in Recents.
+    expect(find.text('Build the pedigree scanner'), findsNWidgets(2));
+    expect(find.text('Recents'), findsOneWidget);
+
+    // Clicking a project opens it.
+    await tester.tap(find.text('quest_table'));
+    await tester.pumpAndSettle();
+    expect(session.projectDir, r'C:\flutterapps\quest_table');
+
+    await tester.tap(find.byTooltip('Hide quests'));
+    await tester.pumpAndSettle();
+    expect(find.text('New quest'), findsNothing);
   });
 }
