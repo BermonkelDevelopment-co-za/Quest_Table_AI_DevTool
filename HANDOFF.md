@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-15 22:00
+Last updated by: Claude Code — 2026-11-15 22:20
 
 ## Working on
 Initial project setup for Quest Table (agent control room app, Windows desktop, Flutter).
@@ -14,12 +14,13 @@ Initial project setup for Quest Table (agent control room app, Windows desktop, 
 Nothing in progress. `lib/main.dart` is still the template counter app.
 
 ## Next steps (numbered, specific)
-1. Install the Claude Code CLI (`npm install -g @anthropic-ai/claude-code`), log in, and run one real
-   `claude -p "hi" --output-format stream-json --verbose` to capture the actual event format,
-   including the rate-limit event and whether `/usage` works in `-p` mode.
-2. Do the same for Codex: find the CLI path (`CODEX_CLI_PATH` in `~/.codex/config.toml`) and capture
-   one `codex exec --json "hi"` run, including the token-count / `used_percent` events.
-3. Save both captures under `test/fixtures/` and write parsers for them with unit tests.
+1. Bernard: log in to the Claude Code CLI (run `claude` in a terminal, then `/login`).
+   Then capture a successful `claude -p "Reply with exactly: hi" --output-format stream-json --verbose` run
+   into `test/fixtures/claude_success.jsonl`, and check for a rate-limit event and whether `/usage` works in `-p` mode.
+2. After the Codex limit resets (Nov 16th 2026, 12:26 AM), capture a successful
+   `codex exec --json --skip-git-repo-check --ephemeral -s read-only "Reply with exactly: hi"` run into
+   `test/fixtures/codex_success.jsonl`, and look for the token-count / `used_percent` events.
+3. Write parsers for both formats with unit tests against the fixtures in `test/fixtures/`.
 4. Build the first screen: pick a project folder, choose Codex or Claude, send a prompt, stream the reply (Markdown) and show tokens/usage.
 5. Then add the Developer role with automatic Codex → Claude handover from `config/roles/developer.yaml`.
 
@@ -28,5 +29,13 @@ Nothing in progress. `lib/main.dart` is still the template counter app.
 - Agents run one at a time, never in parallel on the same folder.
 - Usage: Codex reports `used_percent` (seen in the installed binary). Claude Code reports `rate_limits` (5-hour / 7-day `used_percentage`) per its docs for Pro/Max, but not verified on this PC yet.
 - The Codex CLI is not on PATH; its folder name changes with every app update, so never hard-code it.
-- The Claude Code CLI is not installed yet.
+- Installed CLIs: Claude Code 2.1.197 (npm, at `%APPDATA%\npm\claude`, not logged in yet) and Codex CLI 0.169.0-alpha.11.1.
+- Captured fixtures (paths redacted), both failure cases:
+  - `test/fixtures/claude_not_logged_in.jsonl`: events `system/init` → `assistant` → `result`. The result has
+    `subtype: "success"` but `is_error: true` and the message in `result`, so check `is_error`, not `subtype`. Exit code 1.
+  - `test/fixtures/codex_usage_limit.jsonl`: events `thread.started` → `turn.started` → `error` → `turn.failed`.
+    The usage-limit message includes the reset time as text ("try again at Nov 16th, 2026 12:26 AM"). Exit code 1.
+    This is the emergency-handover trigger.
+- `codex exec` prints "Reading additional input from stdin..." to stderr: the app must close stdin after starting it.
+- Claude Code docs describe features from later versions than 2.1.197 (e.g. some `rate_limits` fields need 2.1.251+); check `claude update` before relying on them.
 - Git branch is `master` (git default here).
