@@ -1,6 +1,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
+import '../chatgpt/chatgpt_tab.dart';
 import '../theme/app_theme.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
@@ -11,8 +12,8 @@ import 'widgets/limit_card.dart';
 import 'widgets/message_markdown.dart';
 import 'widgets/step_group_tile.dart';
 
-/// The main chat: a header, the conversation in a centred column, and the
-/// limit card and prompt box at the bottom.
+/// The main screen: a header with the Quests / ChatGPT switch, then either
+/// the quest chat (conversation, limit card, prompt box) or the ChatGPT tab.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({required this.session, super.key});
 
@@ -24,6 +25,11 @@ class ChatScreen extends StatefulWidget {
 
 class _ChatScreenState extends State<ChatScreen> {
   static const _columnWidth = 780.0;
+
+  _Tab _tab = _Tab.quests;
+
+  /// The ChatGPT tab is only built once opened, so it uses no data before.
+  bool _chatGptOpened = false;
 
   QuestSession get _session => widget.session;
   ChatController get _chat => widget.session.chat;
@@ -43,6 +49,11 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _onChange() => setState(() {});
+
+  void _selectTab(_Tab tab) => setState(() {
+    _tab = tab;
+    if (tab == _Tab.chatGpt) _chatGptOpened = true;
+  });
 
   Future<void> _pickProject() async {
     if (_session.isBusy || _chat.isPreview) return;
@@ -67,62 +78,86 @@ class _ChatScreenState extends State<ChatScreen> {
                   : _session.projectName ?? 'Choose a project',
               chat: _chat,
               onPickProject: _pickProject,
+              tab: _tab,
+              onTabChanged: _selectTab,
             ),
             Expanded(
-              // Reversed so the chat opens at the newest message and stays
-              // there as new messages arrive.
-              child: ListView(
-                reverse: true,
-                padding: const EdgeInsets.symmetric(vertical: 24),
+              // A stack keeps the ChatGPT page alive while you're in Quests,
+              // so switching back doesn't reload it.
+              child: IndexedStack(
+                index: _tab.index,
                 children: [
-                  for (final entry in _entries(context).reversed)
-                    _centered(
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: entry,
-                      ),
-                    ),
+                  _questView(context, notice, hasProject),
+                  _chatGptOpened ? const ChatGptTab() : const SizedBox(),
                 ],
-              ),
-            ),
-            _centered(
-              Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(
-                  children: [
-                    if (notice != null && !_session.isBusy) ...[
-                      LimitCard(
-                        notice: notice,
-                        from: _chat.role.speaker(notice.agent),
-                        to: _session.canHandOver(notice.agent)
-                            ? _chat.role.speaker(notice.agent.other)
-                            : null,
-                        onHandOver: _session.handOver,
-                        onDismiss: _chat.dismissLimitNotice,
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    Composer(
-                      agent: _chat.activeAgent,
-                      role: _chat.role,
-                      roles: _session.roles,
-                      onRoleChanged: _session.selectRole,
-                      enabled: hasProject,
-                      isRunning: _session.isBusy,
-                      onStop: _session.stop,
-                      hintText: hasProject
-                          ? null
-                          : 'Choose a project folder at the top first…',
-                      onAgentChanged: _chat.selectAgent,
-                      onSend: _session.send,
-                    ),
-                  ],
-                ),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _questView(
+    BuildContext context,
+    LimitNotice? notice,
+    bool hasProject,
+  ) {
+    return Column(
+      children: [
+        Expanded(
+          // Reversed so the chat opens at the newest message and stays
+          // there as new messages arrive.
+          child: ListView(
+            reverse: true,
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            children: [
+              for (final entry in _entries(context).reversed)
+                _centered(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 7),
+                    child: entry,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        _centered(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Column(
+              children: [
+                if (notice != null && !_session.isBusy) ...[
+                  LimitCard(
+                    notice: notice,
+                    from: _chat.role.speaker(notice.agent),
+                    to: _session.canHandOver(notice.agent)
+                        ? _chat.role.speaker(notice.agent.other)
+                        : null,
+                    onHandOver: _session.handOver,
+                    onDismiss: _chat.dismissLimitNotice,
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Composer(
+                  agent: _chat.activeAgent,
+                  role: _chat.role,
+                  roles: _session.roles,
+                  onRoleChanged: _session.selectRole,
+                  enabled: hasProject,
+                  isRunning: _session.isBusy,
+                  onStop: _session.stop,
+                  hintText: hasProject
+                      ? null
+                      : 'Choose a project folder at the top first…',
+                  onAgentChanged: _chat.selectAgent,
+                  onSend: _session.send,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -210,16 +245,22 @@ class _WorkingLine extends StatelessWidget {
   }
 }
 
+enum _Tab { quests, chatGpt }
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.projectName,
     required this.chat,
     required this.onPickProject,
+    required this.tab,
+    required this.onTabChanged,
   });
 
   final String projectName;
   final ChatController chat;
   final VoidCallback onPickProject;
+  final _Tab tab;
+  final ValueChanged<_Tab> onTabChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -229,52 +270,110 @@ class _Header extends StatelessWidget {
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: quest.border)),
       ),
+      // Each side gets an equal share and shrinks to fit, so the tab switch
+      // stays centred and nothing overflows in a narrow window.
       child: Row(
         children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: onPickProject,
-            child: Tooltip(
-              message: 'Open a project folder',
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.folder_outlined, size: 18, color: quest.accent),
-                    const SizedBox(width: 8),
-                    Text(
-                      projectName,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onPickProject,
+                    child: Tooltip(
+                      message: 'Open a project folder',
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.folder_outlined,
+                              size: 18,
+                              color: quest.accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              projectName,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Icon(
+                              Icons.expand_more,
+                              size: 18,
+                              color: quest.muted,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    Icon(Icons.expand_more, size: 18, color: quest.muted),
+                  ),
+                  if (chat.isPreview) ...[
+                    const SizedBox(width: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: quest.border),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        'Preview · sample conversation',
+                        style: TextStyle(fontSize: 12, color: quest.muted),
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
-          if (chat.isPreview) ...[
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                border: Border.all(color: quest.border),
-                borderRadius: BorderRadius.circular(999),
+          const SizedBox(width: 12),
+          SegmentedButton<_Tab>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(fontSize: 13),
+            ),
+            segments: const [
+              ButtonSegment(
+                value: _Tab.quests,
+                icon: Icon(Icons.shield_outlined, size: 16),
+                label: Text('Quests'),
               ),
-              child: Text(
-                'Preview · sample conversation',
-                style: TextStyle(fontSize: 12, color: quest.muted),
+              ButtonSegment(
+                value: _Tab.chatGpt,
+                icon: Icon(Icons.chat_bubble_outline, size: 16),
+                label: Text('ChatGPT'),
+              ),
+            ],
+            selected: {tab},
+            onSelectionChanged: (selection) => onTabChanged(selection.single),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                children: [
+                  for (final tool in AgentTool.values) ...[
+                    const SizedBox(width: 8),
+                    _UsagePill(tool: tool, percent: chat.usagePercent(tool)),
+                  ],
+                ],
               ),
             ),
-          ],
-          const Spacer(),
-          for (final tool in AgentTool.values) ...[
-            _UsagePill(tool: tool, percent: chat.usagePercent(tool)),
-            const SizedBox(width: 8),
-          ],
+          ),
         ],
       ),
     );

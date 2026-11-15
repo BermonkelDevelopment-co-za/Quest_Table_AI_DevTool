@@ -10,13 +10,15 @@ and shows usage bars for both tools.
 Current state: the chat screen runs real Claude and Codex quests in a chosen project folder, streams
 their output, refreshes Claude usage, and supports stop and a manual handover from the limit card.
 Two roles with characters: Developer (Codey on Codex, Clyde on Claude) and Legal Advisor (CLuhan on
-Claude), picked in the input box. Not built yet: automatic handover, `done_when` checks, retries,
+Claude), picked in the input box. A ChatGPT tab shows chatgpt.com in WebView2 (Bernard's own ChatGPT
+plan, no Codex usage, no API). Not built yet: automatic handover, `done_when` checks, retries,
 committing, the Legal Advisor's triggers.
 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
 - Target: **Windows desktop** (other platform folders exist from the template but aren't in use)
-- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`; dev: `flutter_test`, `flutter_lints ^6.0.0`
+- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `webview_windows` (needs the
+  WebView2 runtime, built into Windows 11); dev: `flutter_test`, `flutter_lints ^6.0.0`
 - Runs the installed CLIs with `dart:io` `Process.start` (never through a shell):
   Claude Code's `claude.exe` from the npm install, and Codex from `CODEX_CLI_PATH` in `~/.codex/config.toml`
 
@@ -62,6 +64,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
     (character, role, avatar) so the chat stays right after a role switch
   - `chat_screen.dart`, `widgets/`, `step_labels.dart`: the UI
   - `demo_conversation.dart`: sample quest for the preview and tests
+- `lib/chatgpt/chatgpt_tab.dart`: the ChatGPT tab (WebView2). Loads only when first opened; login is kept in
+  `%LOCALAPPDATA%\QuestTable\WebView2`. The app can't read or send its messages.
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
   `support/fake_process.dart` (fake processes and locator), `fixtures/` (real captured CLI output,

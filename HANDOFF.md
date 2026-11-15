@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-15 23:47
+Last updated by: Claude Code — 2026-11-16 00:08
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -21,6 +21,10 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   `assets/avatars/`; chat labels, handover divider ("Quest passed from Codey to Clyde"), run summaries, the
   working line and the input box use them. Role picker in the input box switches to the Legal Advisor
   (Claude only: no tool picker, no handover button). Checked in the web preview and with tests (64 pass).
+- **ChatGPT tab**: header switch Quests | ChatGPT; chatgpt.com in WebView2 on Bernard's ChatGPT plan (free, no
+  Codex usage). Loads only when first opened, stays loaded while switching (IndexedStack), login kept in
+  `%LOCALAPPDATA%\QuestTable\WebView2`, popups (Google/Apple sign-in) open in the same tab. Header now shrinks
+  to fit. 65 tests pass, Windows build works. Not yet opened in the real Windows app.
 - Verified earlier: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
   (`QT_REAL=1 flutter test test/real`) created `hello.txt` with the Write tool, ended `STATUS: DONE`
   (66k tokens), and the usage pill updated.
@@ -29,6 +33,7 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
 Nothing in progress. Not yet checked by clicking through the Windows app itself (only the tests and the build).
 
 ## Next steps (numbered, specific)
+0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.
 2. After the Codex limit resets, capture a successful
    `codex exec --json --skip-git-repo-check --ephemeral -s read-only "Reply with exactly: hi"` run into
