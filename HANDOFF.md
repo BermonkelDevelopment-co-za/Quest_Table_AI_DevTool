@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 00:31
+Last updated by: Claude Code — 2026-11-16 00:42
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -36,6 +36,13 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   Recents. Reopening a quest replays its log and restores each agent's session id, so follow-ups use
   `--resume`. New quest = empty chat and fresh sessions. 86 tests pass, checked in the web preview, Windows
   build works. Not yet used in the real Windows app.
+- **Codex-style prompt bar** (`lib/chat/widgets/composer.dart`): + attaches files as `@path`; character, role
+  and access chips; model chip ("Opus 5.5 High") with a Claude-style menu and an Effort submenu; round
+  send/stop. Access: Read only (Claude `--permission-mode default` + Read/Glob/Grep; Codex `sandbox_mode=read-only`),
+  Approve for me (the role's tuning), Full access (Claude `bypassPermissions`; Codex
+  `--dangerously-bypass-approvals-and-sandbox`, confirmed by a dialog). Models: Claude `--model`/`--effort`,
+  Codex `-m` + `model_reasoning_effort`. Settings last until the app closes (not saved yet). 96 tests pass,
+  checked in the preview, Windows build works. Not yet run with a non-default model or Full access for real.
 - Verified earlier: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
   (`QT_REAL=1 flutter test test/real`) created `hello.txt` with the Write tool, ended `STATUS: DONE`
   (66k tokens), and the usage pill updated.

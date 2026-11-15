@@ -13,7 +13,9 @@ Two roles with characters: Developer (Codey on Codex, Clyde on Claude) and Legal
 Claude), picked in the input box. A ChatGPT tab shows chatgpt.com in WebView2 (Bernard's own ChatGPT
 plan, no Codex usage, no API). An Insights panel slides in from the right with the environment and, per
 agent, usage, context, tokens, runs, last status and output files. Quests are saved and listed in a
-sidebar that slides in from the left (projects, their quests, recents). Not built yet: automatic handover, `done_when` checks, retries,
+sidebar that slides in from the left (projects, their quests, recents). The Codex-style prompt bar picks the
+character, role, access level (read only / approve for me / full access) and each tool's model and effort.
+Not built yet: automatic handover, `done_when` checks, retries,
 committing, the Legal Advisor's triggers.
 
 ## Stack
@@ -56,6 +58,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   personas); `speaker(tool)` gives the character name and avatar
 - `lib/agents/`
   - `agent_event.dart`: tool-neutral events (session started, text, tool use/result, rate limit, run finished, token usage)
+  - `agent_settings.dart`: `AccessLevel`, `ModelOption`, `AgentSettings`; Claude's model list (fixed) and
+    Codex's (read from `~/.codex/models_cache.json`)
   - `agent_run.dart`: `AgentCommand` (the CLI arguments per tool) and `AgentRun` (one process as a stream of events)
   - `tool_locator.dart`: finds `claude.exe` and the Codex executable
   - `claude/claude_stream_parser.dart`, `claude/claude_usage_report.dart`, `codex/codex_stream_parser.dart`, `status_line.dart`

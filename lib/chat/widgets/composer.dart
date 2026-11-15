@@ -1,41 +1,34 @@
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../agents/agent_settings.dart';
 import '../../roles/role_config.dart';
 import '../../theme/app_theme.dart';
 import '../chat_item.dart';
+import '../quest_session.dart';
 import 'speaker_avatar.dart';
 
-/// The prompt box: Enter sends, Shift+Enter adds a new line. While an agent
-/// is working, the send button becomes a stop button.
+/// The prompt bar, Codex-style: the text on top; below it attach, who takes
+/// the quest, the role and the access level on the left, and the model with
+/// its effort and the send/stop button on the right. Enter sends,
+/// Shift+Enter adds a new line.
 class Composer extends StatefulWidget {
   const Composer({
-    required this.agent,
-    required this.role,
+    required this.session,
     required this.enabled,
-    required this.onAgentChanged,
     required this.onSend,
-    this.roles = const [],
-    this.onRoleChanged,
-    this.isRunning = false,
-    this.onStop,
     this.hintText,
     super.key,
   });
 
-  final AgentTool agent;
-  final RoleConfig role;
+  final QuestSession session;
 
-  /// All roles; with more than one, the role chip becomes a picker.
-  final List<RoleConfig> roles;
+  /// False until a project is open.
   final bool enabled;
-  final ValueChanged<AgentTool> onAgentChanged;
-  final ValueChanged<RoleConfig>? onRoleChanged;
   final ValueChanged<String> onSend;
-  final bool isRunning;
-  final VoidCallback? onStop;
 
-  /// Overrides the default "Give your … a quest…" hint.
+  /// Overrides the default "Give … a quest…" hint.
   final String? hintText;
 
   @override
@@ -45,6 +38,9 @@ class Composer extends StatefulWidget {
 class _ComposerState extends State<Composer> {
   final _controller = TextEditingController();
   late final _focusNode = FocusNode(onKeyEvent: _onKey);
+
+  QuestSession get _session => widget.session;
+  bool get _running => _session.isBusy;
 
   @override
   void initState() {
@@ -60,7 +56,7 @@ class _ComposerState extends State<Composer> {
   }
 
   bool get _canSend =>
-      widget.enabled && !widget.isRunning && _controller.text.trim().isNotEmpty;
+      widget.enabled && !_running && _controller.text.trim().isNotEmpty;
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent &&
@@ -78,19 +74,78 @@ class _ComposerState extends State<Composer> {
     _controller.clear();
   }
 
+  /// Adds project files to the prompt as `@path`, for the agent to read.
+  Future<void> _attach() async {
+    final dir = _session.projectDir;
+    final files = await openFiles(initialDirectory: dir);
+    if (files.isEmpty) return;
+    final mentions = [
+      for (final file in files)
+        '@${displayOutputPath(file.path, projectDir: dir)}',
+    ].join(' ');
+    final text = _controller.text;
+    final selection = _controller.selection;
+    final start = selection.isValid ? selection.start : text.length;
+    final end = selection.isValid ? selection.end : text.length;
+    final before = text.substring(0, start);
+    final insert =
+        '${before.isEmpty || before.endsWith(' ') ? '' : ' '}$mentions ';
+    _controller.value = TextEditingValue(
+      text: before + insert + text.substring(end),
+      selection: TextSelection.collapsed(offset: start + insert.length),
+    );
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _chooseAccess(AccessLevel level) async {
+    if (level == AccessLevel.fullAccess) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Give the agents full access?'),
+          content: const Text(
+            'They can then edit any file and run any command on your '
+            'computer, and use the internet, without any checks. Only use '
+            'this for work you trust and can undo with git.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: context.quest.removed,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Allow full access'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    _session.setAccess(level);
+  }
+
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
+    final chat = _session.chat;
+    final role = chat.role;
+    final agent = chat.activeAgent;
+    final speaker = role.speaker(agent);
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 12, 10),
+      padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
       decoration: BoxDecoration(
         color: quest.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(color: quest.border),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 12,
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
@@ -104,136 +159,332 @@ class _ComposerState extends State<Composer> {
             maxLines: 8,
             style: const TextStyle(fontSize: 15, height: 1.5),
             decoration: InputDecoration.collapsed(
-              hintText:
-                  widget.hintText ??
-                  'Give ${widget.role.speaker(widget.agent).name} a quest…',
+              hintText: widget.hintText ?? 'Give ${speaker.name} a quest…',
               hintStyle: TextStyle(color: quest.muted),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
-              PopupMenuButton<AgentTool>(
-                tooltip: 'Who takes the quest',
-                enabled: !widget.isRunning && widget.role.order.length > 1,
-                initialValue: widget.agent,
-                onSelected: widget.onAgentChanged,
-                itemBuilder: (_) => [
-                  for (final tool in widget.role.order)
-                    PopupMenuItem(
-                      value: tool,
-                      child: _SpeakerOption(widget.role.speaker(tool)),
-                    ),
-                ],
-                child: _Chip(
-                  leading: SpeakerAvatar(
-                    widget.role.speaker(widget.agent),
-                    size: 20,
+              IconButton(
+                tooltip: 'Attach files',
+                visualDensity: VisualDensity.compact,
+                onPressed: widget.enabled && !_running ? _attach : null,
+                icon: const Icon(Icons.add, size: 22),
+              ),
+              const SizedBox(width: 2),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _speakerMenu(role, agent),
+                      _roleMenu(role),
+                      _accessMenu(),
+                    ],
                   ),
-                  label: widget.role.speaker(widget.agent).name,
-                  trailing: widget.role.order.length > 1
-                      ? Icons.expand_more
-                      : null,
                 ),
               ),
               const SizedBox(width: 6),
-              PopupMenuButton<RoleConfig>(
-                tooltip: 'Choose the role',
-                enabled:
-                    !widget.isRunning &&
-                    widget.roles.length > 1 &&
-                    widget.onRoleChanged != null,
-                initialValue: widget.role,
-                onSelected: widget.onRoleChanged,
-                itemBuilder: (_) => [
-                  for (final role in widget.roles)
-                    PopupMenuItem(value: role, child: Text(role.name)),
-                ],
-                child: _Chip(
-                  leading: Icon(
-                    Icons.shield_outlined,
-                    size: 16,
-                    color: quest.muted,
-                  ),
-                  label: widget.role.name,
-                  trailing: widget.roles.length > 1 ? Icons.expand_more : null,
-                ),
-              ),
-              const Spacer(),
-              if (widget.isRunning)
-                IconButton.filled(
-                  tooltip: 'Stop',
-                  onPressed: widget.onStop,
-                  style: IconButton.styleFrom(
-                    backgroundColor: quest.accent,
-                    foregroundColor: quest.onAccent,
-                  ),
-                  icon: const Icon(Icons.stop_rounded, size: 20),
-                )
-              else
-                IconButton.filled(
-                  tooltip: 'Send (Enter)',
-                  onPressed: _canSend ? _send : null,
-                  style: IconButton.styleFrom(
-                    backgroundColor: quest.accent,
-                    foregroundColor: quest.onAccent,
-                    disabledBackgroundColor: quest.accent.withValues(
-                      alpha: 0.35,
-                    ),
-                    disabledForegroundColor: quest.onAccent,
-                  ),
-                  icon: const Icon(Icons.arrow_upward, size: 20),
-                ),
+              _modelMenu(agent),
+              const SizedBox(width: 6),
+              _sendButton(quest),
             ],
           ),
         ],
       ),
     );
   }
-}
 
-/// A character in the "who takes the quest" menu.
-class _SpeakerOption extends StatelessWidget {
-  const _SpeakerOption(this.speaker);
-
-  final Speaker speaker;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      SpeakerAvatar(speaker, size: 24),
-      const SizedBox(width: 10),
-      Text(speaker.name),
-      const SizedBox(width: 8),
-      Text(
-        speaker.tool.label,
-        style: TextStyle(fontSize: 12.5, color: context.quest.muted),
+  Widget _sendButton(QuestColors quest) {
+    final running = _running;
+    return SizedBox(
+      width: 38,
+      height: 38,
+      child: IconButton.filled(
+        tooltip: running ? 'Stop' : 'Send (Enter)',
+        padding: EdgeInsets.zero,
+        onPressed: running ? _session.stop : (_canSend ? _send : null),
+        style: IconButton.styleFrom(
+          backgroundColor: quest.accent,
+          foregroundColor: quest.onAccent,
+          disabledBackgroundColor: quest.accent.withValues(alpha: 0.35),
+          disabledForegroundColor: quest.onAccent,
+        ),
+        icon: Icon(running ? Icons.stop_rounded : Icons.arrow_upward, size: 20),
       ),
-    ],
-  );
+    );
+  }
+
+  /// Who takes the quest: the role's characters (Codey, Clyde…).
+  Widget _speakerMenu(RoleConfig role, AgentTool agent) {
+    final speaker = role.speaker(agent);
+    final canPick = role.order.length > 1 && !_running;
+    return MenuAnchor(
+      menuChildren: [
+        for (final tool in role.order)
+          MenuItemButton(
+            leadingIcon: SpeakerAvatar(role.speaker(tool), size: 24),
+            trailingIcon: tool == agent
+                ? const Icon(Icons.check, size: 18)
+                : null,
+            onPressed: () => _session.chat.selectAgent(tool),
+            child: Text('${role.speaker(tool).name}   ${tool.label}'),
+          ),
+      ],
+      builder: (context, controller, _) => _ChipButton(
+        tooltip: 'Who takes the quest',
+        onPressed: canPick ? () => _toggle(controller) : null,
+        leading: SpeakerAvatar(speaker, size: 20),
+        label: speaker.name,
+        showArrow: role.order.length > 1,
+      ),
+    );
+  }
+
+  Widget _roleMenu(RoleConfig role) {
+    final roles = _session.roles;
+    return MenuAnchor(
+      menuChildren: [
+        for (final option in roles)
+          MenuItemButton(
+            trailingIcon: identical(option, role)
+                ? const Icon(Icons.check, size: 18)
+                : null,
+            onPressed: () => _session.selectRole(option),
+            child: Text(option.name),
+          ),
+      ],
+      builder: (context, controller, _) => _ChipButton(
+        tooltip: 'Choose the role',
+        onPressed: roles.length > 1 && !_running
+            ? () => _toggle(controller)
+            : null,
+        leading: Icon(
+          Icons.shield_outlined,
+          size: 16,
+          color: context.quest.muted,
+        ),
+        label: role.name,
+        showArrow: roles.length > 1,
+      ),
+    );
+  }
+
+  /// "How should the agents' actions be approved?"
+  Widget _accessMenu() {
+    final quest = context.quest;
+    final current = _session.access;
+    return MenuAnchor(
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          child: Text(
+            "How should the agents' actions be approved?",
+            style: TextStyle(fontSize: 13, color: quest.muted),
+          ),
+        ),
+        for (final level in AccessLevel.values)
+          MenuItemButton(
+            leadingIcon: Icon(
+              _accessIcon(level),
+              size: 20,
+              color: level == AccessLevel.fullAccess ? quest.removed : null,
+            ),
+            trailingIcon: level == current
+                ? const Icon(Icons.check, size: 18)
+                : null,
+            onPressed: () => _chooseAccess(level),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 330),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      level.label,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: level == AccessLevel.fullAccess
+                            ? quest.removed
+                            : null,
+                      ),
+                    ),
+                    Text(
+                      level.description,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: level == AccessLevel.fullAccess
+                            ? quest.removed.withValues(alpha: 0.85)
+                            : quest.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) => _ChipButton(
+        tooltip: 'How actions are approved',
+        onPressed: _running ? null : () => _toggle(controller),
+        leading: Icon(
+          _accessIcon(current),
+          size: 16,
+          color: current == AccessLevel.fullAccess
+              ? quest.removed
+              : quest.muted,
+        ),
+        label: current.label,
+        labelColor: current == AccessLevel.fullAccess ? quest.removed : null,
+      ),
+    );
+  }
+
+  static IconData _accessIcon(AccessLevel level) => switch (level) {
+    AccessLevel.readOnly => Icons.back_hand_outlined,
+    AccessLevel.approveForMe => Icons.verified_user_outlined,
+    AccessLevel.fullAccess => Icons.error_outline,
+  };
+
+  /// "Opus 5.5 Medium": the models, Claude-style, plus an Effort submenu.
+  Widget _modelMenu(AgentTool agent) {
+    final quest = context.quest;
+    final settings = _session.settingsFor(agent);
+    final models = _session.modelsFor(agent);
+    final model = settings.model ?? models.first;
+    final effort = settings.effort;
+
+    return MenuAnchor(
+      menuChildren: [
+        for (final option in models)
+          MenuItemButton(
+            trailingIcon: option.id == model.id
+                ? const Icon(Icons.check, size: 18)
+                : null,
+            onPressed: () => _session.setModel(agent, option),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(option.label, style: const TextStyle(fontSize: 14)),
+                    if (option.description.isNotEmpty)
+                      Text(
+                        option.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, color: quest.muted),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const Divider(height: 1),
+        SubmenuButton(
+          trailingIcon: Text(
+            effort == null ? 'Default' : effortLabel(effort),
+            style: TextStyle(fontSize: 13, color: quest.muted),
+          ),
+          menuChildren: [
+            MenuItemButton(
+              trailingIcon: effort == null
+                  ? const Icon(Icons.check, size: 18)
+                  : null,
+              onPressed: () => _session.setEffort(agent, null),
+              child: Text(
+                model.defaultEffort == null
+                    ? 'Default'
+                    : 'Default (${effortLabel(model.defaultEffort!)})',
+              ),
+            ),
+            for (final level in model.efforts)
+              MenuItemButton(
+                trailingIcon: level == effort
+                    ? const Icon(Icons.check, size: 18)
+                    : null,
+                onPressed: () => _session.setEffort(agent, level),
+                child: Text(effortLabel(level)),
+              ),
+          ],
+          child: const Text('Effort'),
+        ),
+      ],
+      builder: (context, controller, _) => _ChipButton(
+        tooltip: 'Model and effort for ${agent.label}',
+        onPressed: _running ? null : () => _toggle(controller),
+        label: model.label,
+        trailingText: effort == null ? null : effortLabel(effort),
+        showArrow: true,
+      ),
+    );
+  }
+
+  static void _toggle(MenuController controller) =>
+      controller.isOpen ? controller.close() : controller.open();
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.leading, required this.label, this.trailing});
+/// A rounded, borderless chip that highlights on hover.
+class _ChipButton extends StatelessWidget {
+  const _ChipButton({
+    required this.label,
+    required this.tooltip,
+    this.onPressed,
+    this.leading,
+    this.trailingText,
+    this.labelColor,
+    this.showArrow = false,
+  });
 
-  final Widget leading;
   final String label;
-  final IconData? trailing;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget? leading;
+  final String? trailingText;
+  final Color? labelColor;
+  final bool showArrow;
 
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          leading,
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(fontSize: 13.5, color: quest.muted)),
-          if (trailing != null) Icon(trailing, size: 16, color: quest.muted),
-        ],
+    final enabled = onPressed != null;
+    final color =
+        labelColor ??
+        (enabled
+            ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.8)
+            : quest.muted);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (leading != null) ...[leading!, const SizedBox(width: 7)],
+              Text(label, style: TextStyle(fontSize: 13.5, color: color)),
+              if (trailingText != null) ...[
+                const SizedBox(width: 5),
+                Text(
+                  trailingText!,
+                  style: TextStyle(fontSize: 13.5, color: quest.muted),
+                ),
+              ],
+              if (showArrow) ...[
+                const SizedBox(width: 2),
+                Icon(Icons.expand_more, size: 16, color: quest.muted),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

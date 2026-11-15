@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:quest_table/agents/agent_settings.dart';
 import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/chat/chat_controller.dart';
@@ -411,6 +412,52 @@ void main() {
     test('titles are the first line, shortened', () {
       expect(questTitle('  Fix   the\tlogin \n more'), 'Fix the login');
       expect(questTitle('x' * 80), '${'x' * 57}…');
+    });
+  });
+
+  group('model and access settings', () {
+    test('each tool keeps its own model; unsupported effort is dropped', () {
+      final (session, _) = newSession();
+      const haiku = ModelOption(
+        id: 'claude-haiku-5-5',
+        label: 'Haiku 5.5',
+        efforts: ['low', 'medium'],
+      );
+      session
+        ..setModel(AgentTool.claude, claudeModels[1])
+        ..setEffort(AgentTool.claude, 'max');
+      expect(session.settingsFor(AgentTool.claude).effort, 'max');
+      expect(session.settingsFor(AgentTool.codex).model, isNull);
+
+      session.setModel(AgentTool.claude, haiku);
+      expect(session.settingsFor(AgentTool.claude).model, haiku);
+      expect(session.settingsFor(AgentTool.claude).effort, isNull);
+
+      session
+        ..setEffort(AgentTool.claude, 'low')
+        ..setEffort(AgentTool.claude, null);
+      expect(session.settingsFor(AgentTool.claude).effort, isNull);
+      expect(session.settingsFor(AgentTool.claude).model, haiku);
+    });
+
+    test('the chosen model and access reach the command', () async {
+      final (session, starter) = newSession();
+      session
+        ..openProject(r'C:\flutterapps\demo')
+        ..chat.selectAgent(AgentTool.claude)
+        ..setModel(AgentTool.claude, claudeModels[1])
+        ..setAccess(AccessLevel.readOnly);
+      await session.send('Look around');
+      await settle();
+
+      final quest = starter.started.lastWhere(
+        (p) => !p.arguments.contains('/usage'),
+      );
+      expect(
+        quest.arguments,
+        containsAllInOrder(['--model', 'claude-opus-5-5']),
+      );
+      expect(quest.arguments.last, 'Read,Glob,Grep');
     });
   });
 }

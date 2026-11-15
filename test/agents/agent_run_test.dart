@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:quest_table/agents/agent_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_event.dart';
 import 'package:quest_table/agents/agent_run.dart';
@@ -189,6 +190,113 @@ void main() {
       final locator = ToolLocator(environment: const {});
       expect(locator.claude(), isNull);
       expect(locator.codex(), isNull);
+    });
+  });
+
+  group('model, effort and access', () {
+    final role = loadDeveloperRole();
+    const opus = ModelOption(id: 'claude-opus-5-5', label: 'Opus 5.5');
+    const sol = ModelOption(id: 'gpt-6.1-sol', label: 'GPT-6.1-Sol');
+
+    List<String> claude({
+      AgentSettings settings = const AgentSettings(),
+      AccessLevel access = AccessLevel.approveForMe,
+    }) => AgentCommand.claude(
+      executable: 'claude.exe',
+      prompt: 'x',
+      role: role,
+      settings: settings,
+      access: access,
+    ).arguments;
+
+    List<String> codex({
+      AgentSettings settings = const AgentSettings(),
+      AccessLevel access = AccessLevel.approveForMe,
+      String? resume,
+    }) => AgentCommand.codex(
+      executable: 'codex.exe',
+      prompt: 'x',
+      role: role,
+      settings: settings,
+      access: access,
+      resumeSessionId: resume,
+    ).arguments;
+
+    test('Claude gets --model and --effort only when chosen', () {
+      expect(claude(), isNot(contains('--model')));
+      expect(claude(), isNot(contains('--effort')));
+      final args = claude(
+        settings: const AgentSettings(model: opus, effort: 'high'),
+      );
+      expect(args, containsAllInOrder(['--model', 'claude-opus-5-5']));
+      expect(args, containsAllInOrder(['--effort', 'high']));
+      // --allowedTools must stay last.
+      expect(args[args.length - 2], '--allowedTools');
+    });
+
+    test('Claude access levels', () {
+      final readOnly = claude(access: AccessLevel.readOnly);
+      expect(readOnly, containsAllInOrder(['--permission-mode', 'default']));
+      expect(readOnly.last, 'Read,Glob,Grep');
+
+      final full = claude(access: AccessLevel.fullAccess);
+      expect(
+        full,
+        containsAllInOrder(['--permission-mode', 'bypassPermissions']),
+      );
+      expect(full, isNot(contains('--allowedTools')));
+    });
+
+    test('Codex gets -m and its effort replaces the role default', () {
+      final args = codex(
+        settings: const AgentSettings(model: sol, effort: 'xhigh'),
+      );
+      expect(args, containsAllInOrder(['-m', 'gpt-6.1-sol']));
+      expect(args, contains('model_reasoning_effort="xhigh"'));
+      expect(args, isNot(contains('model_reasoning_effort="medium"')));
+      // Resumed runs too.
+      expect(
+        codex(
+          settings: const AgentSettings(model: sol),
+          resume: 't1',
+        ),
+        containsAllInOrder(['resume', '-m', 'gpt-6.1-sol']),
+      );
+    });
+
+    test('Codex access levels', () {
+      expect(
+        codex(access: AccessLevel.readOnly),
+        contains('sandbox_mode="read-only"'),
+      );
+      final full = codex(access: AccessLevel.fullAccess);
+      expect(full, contains('--dangerously-bypass-approvals-and-sandbox'));
+      expect(full.where((a) => a.startsWith('sandbox_mode')), isEmpty);
+    });
+
+    test("Codex's model list comes from its cache file", () {
+      final models = codexModelsFromCache('''
+        {"models": [
+          {"slug": "b", "display_name": "B", "visibility": "list", "priority": 2,
+           "supported_reasoning_levels": [{"effort": "low"}],
+           "default_reasoning_level": "low"},
+          {"slug": "hidden", "visibility": "hide", "priority": 1},
+          {"slug": "a", "display_name": "A", "visibility": "list", "priority": 1,
+           "supported_reasoning_levels": [{"effort": "low"}, {"effort": "max"}]}
+        ]}
+      ''');
+      expect(models.map((m) => m.label), ['Default', 'A', 'B']);
+      expect(models.first.id, isNull);
+      expect(models[1].efforts, ['low', 'max']);
+      expect(models[2].defaultEffort, 'low');
+      // No or broken cache: just the default.
+      expect(codexModelsFromCache(null).single.label, 'Default');
+      expect(codexModelsFromCache('{oops').single.label, 'Default');
+    });
+
+    test('effort labels', () {
+      expect(effortLabel('xhigh'), 'Extra high');
+      expect(effortLabel('medium'), 'Medium');
     });
   });
 }

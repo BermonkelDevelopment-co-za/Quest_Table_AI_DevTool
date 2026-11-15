@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../agents/agent_event.dart';
 import '../agents/agent_event_json.dart';
 import '../agents/agent_run.dart';
+import '../agents/agent_settings.dart';
 import '../agents/claude/claude_usage_report.dart';
 import '../agents/tool_locator.dart';
 import '../history/quest_store.dart';
@@ -24,7 +25,9 @@ class QuestSession extends ChangeNotifier {
     BranchReader? branchReader,
     FileOpener? fileOpener,
     this.store,
-  }) : roles = roles ?? [chat.role],
+    List<ModelOption>? codexModels,
+  }) : codexModels = codexModels ?? codexModelsFromCache(null),
+       roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
        _openFile = fileOpener ?? _openWithWindows,
        _locator = locator ?? ToolLocator();
@@ -43,6 +46,49 @@ class QuestSession extends ChangeNotifier {
 
   /// Where quests are saved; null keeps nothing.
   final QuestStore? store;
+
+  /// Codex's models, read from its own cache file.
+  final List<ModelOption> codexModels;
+
+  List<ModelOption> modelsFor(AgentTool tool) =>
+      tool == AgentTool.claude ? claudeModels : codexModels;
+
+  final Map<AgentTool, AgentSettings> _settings = {};
+
+  /// The model and effort chosen for [tool] (defaults until changed).
+  AgentSettings settingsFor(AgentTool tool) =>
+      _settings[tool] ?? const AgentSettings();
+
+  /// Picks a model; an effort the new model doesn't support is dropped.
+  void setModel(AgentTool tool, ModelOption model) {
+    final current = settingsFor(tool);
+    final effort = current.effort;
+    _settings[tool] = AgentSettings(
+      model: model,
+      effort: effort != null && model.efforts.contains(effort) ? effort : null,
+    );
+    notifyListeners();
+  }
+
+  /// Picks an effort level; null goes back to the model's default.
+  void setEffort(AgentTool tool, String? effort) {
+    final current = settingsFor(tool);
+    _settings[tool] = effort == null
+        ? current.withoutEffort()
+        : current.copyWith(effort: effort);
+    notifyListeners();
+  }
+
+  AccessLevel _access = AccessLevel.approveForMe;
+
+  /// How much the agents may do without approval, for both tools.
+  AccessLevel get access => _access;
+
+  void setAccess(AccessLevel level) {
+    if (isBusy || level == _access) return;
+    _access = level;
+    notifyListeners();
+  }
 
   String? _questId;
 
@@ -270,12 +316,16 @@ class QuestSession extends ChangeNotifier {
         prompt: prompt,
         role: role,
         resumeSessionId: resumeId,
+        settings: settingsFor(tool),
+        access: _access,
       ),
       AgentTool.codex => AgentCommand.codex(
         executable: executable,
         prompt: prompt,
         role: role,
         resumeSessionId: resumeId,
+        settings: settingsFor(tool),
+        access: _access,
       ),
     };
 

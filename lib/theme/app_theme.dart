@@ -83,6 +83,35 @@ ThemeData buildQuestTheme(Brightness brightness) {
     tooltipTheme: const TooltipThemeData(
       waitDuration: Duration(milliseconds: 400),
     ),
+    // Clean white cards with rounded corners, like Claude's menus,
+    // instead of Material's tinted ones.
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(colors.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: const WidgetStatePropertyAll(6),
+        shadowColor: WidgetStatePropertyAll(
+          Colors.black.withValues(alpha: 0.25),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 6),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: colors.border),
+          ),
+        ),
+      ),
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: ButtonStyle(
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 14),
+        ),
+        overlayColor: WidgetStatePropertyAll(colors.userBubble),
+      ),
+    ),
   );
 }
 

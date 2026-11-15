@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:quest_table/chat/chat_screen.dart';
+import 'package:quest_table/agents/agent_settings.dart';
 import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_event.dart';
@@ -247,5 +249,54 @@ void main() {
     await tester.tap(find.byTooltip('Hide quests'));
     await tester.pumpAndSettle();
     expect(find.text('New quest'), findsNothing);
+  });
+
+  testWidgets('the model menu picks a model and an effort', (tester) async {
+    final chat = await pumpApp(tester);
+    final session =
+        (tester.widget(find.byType(ChatScreen)) as ChatScreen).session;
+    chat.selectAgent(AgentTool.claude);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Model and effort for Claude'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Opus 5.5'));
+    await tester.pumpAndSettle();
+    expect(session.settingsFor(AgentTool.claude).model?.id, 'claude-opus-5-5');
+
+    await tester.tap(find.byTooltip('Model and effort for Claude'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Effort'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('High'));
+    await tester.pumpAndSettle();
+    expect(session.settingsFor(AgentTool.claude).effort, 'high');
+    // The chip now reads "Opus 5.5 High".
+    expect(find.text('Opus 5.5'), findsOneWidget);
+    expect(find.text('High'), findsOneWidget);
+  });
+
+  testWidgets('full access asks for confirmation first', (tester) async {
+    await pumpApp(tester);
+    final session =
+        (tester.widget(find.byType(ChatScreen)) as ChatScreen).session;
+
+    Future<void> chooseFullAccess() async {
+      await tester.tap(find.byTooltip('How actions are approved'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Full access'));
+      await tester.pumpAndSettle();
+    }
+
+    await chooseFullAccess();
+    expect(find.text('Give the agents full access?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(session.access, AccessLevel.approveForMe);
+
+    await chooseFullAccess();
+    await tester.tap(find.text('Allow full access'));
+    await tester.pumpAndSettle();
+    expect(session.access, AccessLevel.fullAccess);
   });
 }

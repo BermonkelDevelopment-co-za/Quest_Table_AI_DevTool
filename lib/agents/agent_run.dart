@@ -5,6 +5,7 @@ import 'dart:io';
 import '../chat/chat_item.dart';
 import '../roles/role_config.dart';
 import 'agent_event.dart';
+import 'agent_settings.dart';
 import 'claude/claude_stream_parser.dart';
 import 'codex/codex_stream_parser.dart';
 
@@ -36,8 +37,17 @@ class AgentCommand {
     required String prompt,
     required RoleConfig role,
     String? resumeSessionId,
+    AgentSettings settings = const AgentSettings(),
+    AccessLevel access = AccessLevel.approveForMe,
   }) {
     final tuning = role.tuningFor(AgentTool.claude);
+    // Read only: just the reading tools, and the default mode denies the rest
+    // (nobody is there to approve). Full access: no permission checks.
+    final (String? mode, List<String> allowed) = switch (access) {
+      AccessLevel.readOnly => ('default', const ['Read', 'Glob', 'Grep']),
+      AccessLevel.approveForMe => (tuning.permissionMode, tuning.allowedTools),
+      AccessLevel.fullAccess => ('bypassPermissions', const <String>[]),
+    };
     return AgentCommand(executable, [
       '-p',
       _safePrompt(prompt),
@@ -46,15 +56,11 @@ class AgentCommand {
       '--verbose',
       '--append-system-prompt',
       role.instructionsFor(AgentTool.claude),
-      if (tuning.permissionMode case final mode?) ...[
-        '--permission-mode',
-        mode,
-      ],
+      if (settings.model?.id case final model?) ...['--model', model],
+      if (settings.effort case final effort?) ...['--effort', effort],
+      if (mode != null) ...['--permission-mode', mode],
       if (resumeSessionId != null) ...['--resume', resumeSessionId],
-      if (tuning.allowedTools.isNotEmpty) ...[
-        '--allowedTools',
-        tuning.allowedTools.join(','),
-      ],
+      if (allowed.isNotEmpty) ...['--allowedTools', allowed.join(',')],
     ]);
   }
 
@@ -71,20 +77,25 @@ class AgentCommand {
     required String prompt,
     required RoleConfig role,
     String? resumeSessionId,
+    AgentSettings settings = const AgentSettings(),
+    AccessLevel access = AccessLevel.approveForMe,
   }) {
     final tuning = role.tuningFor(AgentTool.codex);
+    final sandbox = switch (access) {
+      AccessLevel.readOnly => 'read-only',
+      AccessLevel.approveForMe => tuning.sandbox,
+      AccessLevel.fullAccess => null,
+    };
+    final effort = settings.effort ?? tuning.reasoningEffort;
     final options = [
       '--json',
       '--skip-git-repo-check',
+      if (settings.model?.id case final model?) ...['-m', model],
+      if (access == AccessLevel.fullAccess)
+        '--dangerously-bypass-approvals-and-sandbox',
       // -c works for both new and resumed runs (resume has no --sandbox).
-      if (tuning.sandbox case final sandbox?) ...[
-        '-c',
-        'sandbox_mode="$sandbox"',
-      ],
-      if (tuning.reasoningEffort case final effort?) ...[
-        '-c',
-        'model_reasoning_effort="$effort"',
-      ],
+      if (sandbox != null) ...['-c', 'sandbox_mode="$sandbox"'],
+      if (effort != null) ...['-c', 'model_reasoning_effort="$effort"'],
     ];
     if (resumeSessionId != null) {
       return AgentCommand(executable, [

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'agents/agent_settings.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_screen.dart';
 import 'chat/demo_conversation.dart';
@@ -28,7 +29,12 @@ Future<void> main() async {
 
   runApp(
     QuestTableApp(
-      session: QuestSession(chat: chat, roles: roles, store: _questStore()),
+      session: QuestSession(
+        chat: chat,
+        roles: roles,
+        store: _questStore(),
+        codexModels: codexModelsFromCache(_codexModelsCache()),
+      ),
     ),
   );
 }
@@ -63,6 +69,34 @@ QuestStore _questStore() {
   final localAppData = Platform.environment['LOCALAPPDATA'] ?? '.';
   return FileQuestStore(Directory('$localAppData\\QuestTable\\history'));
 }
+
+/// Codex's own list of models (`~/.codex/models_cache.json`), or null.
+String? _codexModelsCache() {
+  if (_preview) return _previewCodexModels;
+  final home = Platform.environment['USERPROFILE'];
+  final file = File('$home\\.codex\\models_cache.json');
+  try {
+    return file.existsSync() ? file.readAsStringSync() : null;
+  } on FileSystemException {
+    return null;
+  }
+}
+
+/// A short sample for the web preview, in the cache file's format.
+const _previewCodexModels = '''
+{"models": [
+  {"slug": "gpt-6.1-sol", "display_name": "GPT-6.1-Sol", "visibility": "list",
+   "priority": 1, "description": "Latest workhorse model for coding",
+   "default_reasoning_level": "low",
+   "supported_reasoning_levels": [{"effort": "low"}, {"effort": "medium"},
+     {"effort": "high"}, {"effort": "xhigh"}]},
+  {"slug": "gpt-6-astra", "display_name": "GPT-6-Astra", "visibility": "list",
+   "priority": 2, "description": "Frontier intelligence for demanding work",
+   "default_reasoning_level": "low",
+   "supported_reasoning_levels": [{"effort": "low"}, {"effort": "medium"},
+     {"effort": "high"}]}
+]}
+''';
 
 class QuestTableApp extends StatelessWidget {
   const QuestTableApp({required this.session, super.key});

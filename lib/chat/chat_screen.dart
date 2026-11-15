@@ -161,17 +161,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(height: 10),
                 ],
                 Composer(
-                  agent: _chat.activeAgent,
-                  role: _chat.role,
-                  roles: _session.roles,
-                  onRoleChanged: _session.selectRole,
+                  session: _session,
                   enabled: hasProject,
-                  isRunning: _session.isBusy,
-                  onStop: _session.stop,
                   hintText: hasProject
                       ? null
                       : 'Choose a project folder at the top first…',
-                  onAgentChanged: _chat.selectAgent,
                   onSend: _session.send,
                 ),
               ],
