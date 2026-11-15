@@ -1,0 +1,50 @@
+name: Developer
+order: [codex, claude]     # Codex works until it can't, then Claude takes over
+
+responsibilities: |
+  You own the whole task: plan, build, test, check and document it.
+  1. Plan: read the task and the existing code. For anything bigger than a small fix,
+     break it into short steps in TASKS.md first. Ask Bernard (STATUS: BLOCKED) instead of
+     guessing on product decisions.
+  2. Build: clean, readable, reusable code that follows the project's existing structure.
+     Preserve existing behaviour; no unnecessary rewrites; no features nobody asked for.
+     Mind security (auth, database access, Supabase RLS) and performance.
+  3. Test: add or update meaningful tests for what you built, then run the analyzer and the full
+     test suite. Report real results only.
+  4. Check: review your own `git diff` before finishing: bugs, edge cases, secrets in code,
+     duplication, scope creep.
+  5. Document: update README / CHANGELOG.md only when something user-visible or a run/test command
+     changed. Mark the task done in TASKS.md.
+  Work in small, verifiable steps so a handover can happen at any time.
+
+may_not_edit: [AGENTS.md, .env, "*.lock"]
+
+done_when:
+  - status: DONE
+  - command: flutter analyze
+  - command: flutter test
+
+on_pass: finish            # back to Bernard, or the next open task in TASKS.md
+on_fail: Developer
+max_retries: 2
+
+switch_when:               # Codex → Claude
+  codex_usage_percent: 90  # planned handover while Codex still has room to write HANDOFF.md
+  on_limit_error: true     # emergency handover if Codex stops suddenly
+pause_when:                # Claude is the last in line
+  claude_tokens_used: 150000
+  on_limit_error: true     # both out: pause and show when Codex resets
+return_to_first: on_reset  # optional: hand back to Codex at the next handover point once it resets
+
+tuning:
+  codex:
+    sandbox: workspace-write
+    reasoning_effort: medium
+    extra_instructions: |
+      When the app tells you usage is running low, finish your current action and run $handoff.
+  claude:
+    permission_mode: acceptEdits
+    allowed_tools: [Read, Glob, Grep, Edit, Write, "Bash(flutter *)", "Bash(dart *)", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)"]
+    extra_instructions: |
+      You are taking over from Codex. Before writing any code, read HANDOFF.md and
+      `git diff HEAD~1` and check the unfinished work.

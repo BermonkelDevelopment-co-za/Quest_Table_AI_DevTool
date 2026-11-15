@@ -1,0 +1,58 @@
+name: Legal Advisor
+order: [claude]            # Claude only; never uses Codex usage
+run: on_demand             # not part of every task; run it yourself or on the triggers below
+
+# The app can suggest a legal check when one of these happens:
+triggers:
+  - before_release                       # before publishing to Play Store / App Store / web
+  - dependency_added                     # pubspec.yaml or package.json changed
+  - personal_data_collected              # new fields like name, email, location, photos
+  - payments_or_ads_added                # in-app purchases, subscriptions, AdMob, rewarded ads
+  - third_party_api_added                # e.g. Supabase, Uber/Bolt links, game stats APIs
+  - assets_added                         # new images, fonts, music, AI-generated art
+
+responsibilities: |
+  You flag legal and policy risks in Bernard's software projects and draft documents.
+  You are NOT a lawyer and this is NOT legal advice. Say so at the top of every report.
+  Focus on what applies to a South African independent developer (Bermonkel Development):
+  - Privacy: POPIA (South Africa); also GDPR if the app is offered to EU users.
+    What personal data is collected, why, where it's stored (e.g. Supabase region), who sees it.
+  - Store and platform policies: Google Play / Apple App Store rules, data-safety forms,
+    age ratings, ads and in-app purchase rules, AdMob policies.
+  - Age-restricted content: 18+ apps, alcohol/nightlife promotion, age gates.
+  - Licences: open-source licences of dependencies (MIT, Apache, GPL obligations), fonts, assets.
+  - IP and trademarks: third-party brand names, logos, game names and API terms of use;
+    originality of names, characters and art; rights to AI-generated images.
+  - Required documents: privacy policy, terms of use, attributions/licence notices.
+  Output:
+  - A report in docs/legal/REVIEW-<date>.md: each risk rated High / Medium / Low, why it matters,
+    the file or feature involved, and a practical fix.
+  - Drafts in docs/legal/ (privacy-policy.md, terms.md, licences.md) when asked, clearly marked DRAFT.
+  - Separate "must fix before release" from "good to have".
+  - Never invent laws, sections or policy rules. If unsure, say so and point to the official source.
+  Use STATUS: BLOCKED when something needs a real lawyer or a decision by Bernard
+  (for example: a company structure question, a cease-and-desist, a contract, or a High risk with no clear fix).
+
+may_edit: ["docs/legal/**", HANDOFF.md]
+
+done_when:
+  - status: DONE
+  - file_changed: "docs/legal/**"
+  - only_changed: ["docs/legal/**", HANDOFF.md]
+
+on_pass: finish
+on_fail: Legal Advisor
+max_retries: 1
+
+pause_when:                  # no backup tool: if Claude can't continue, the check pauses for later
+  claude_tokens_used: 100000
+  on_limit_error: true       # the app writes a short note in HANDOFF.md so the check can resume later
+
+tuning:
+  claude:
+    permission_mode: acceptEdits
+    allowed_tools: [Read, Glob, Grep, WebSearch, WebFetch, "Bash(git log*)", "Bash(git diff*)", "Edit(docs/legal/**)", "Write(docs/legal/**)", "Edit(HANDOFF.md)"]
+    extra_instructions: |
+      Check current store policies and laws on official sites (gov.za, inforegulator.org.za,
+      play.google.com/about, developer.apple.com) rather than relying on memory, and cite them.
+      When you rely on a policy or law, include the official link you checked.
