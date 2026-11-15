@@ -34,7 +34,7 @@ Future<void> main() async {
         roles: roles,
         store: _questStore(),
         codexModels: codexModelsFromCache(_codexModelsCache()),
-      ),
+      )..startUsageMonitoring(),
     ),
   );
 }

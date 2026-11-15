@@ -8,11 +8,13 @@ import '../agents/agent_event_json.dart';
 import '../agents/agent_run.dart';
 import '../agents/agent_settings.dart';
 import '../agents/claude/claude_usage_report.dart';
+import '../agents/codex/codex_usage.dart';
 import '../agents/tool_locator.dart';
 import '../history/quest_store.dart';
 import '../roles/role_config.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
+import 'step_labels.dart';
 
 /// Runs quests for one project folder: starts the right tool, streams its
 /// events into the chat, and handles stop and handover. One run at a time.
@@ -26,10 +28,16 @@ class QuestSession extends ChangeNotifier {
     FileOpener? fileOpener,
     this.store,
     List<ModelOption>? codexModels,
+    CodexUsageReader? codexUsageReader,
   }) : codexModels = codexModels ?? codexModelsFromCache(null),
        roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
        _openFile = fileOpener ?? _openWithWindows,
+       _codexUsageReader =
+           codexUsageReader ??
+           (starter == null
+               ? readCodexUsage
+               : ((_, _) async => CodexUsage(null, null))),
        _locator = locator ?? ToolLocator();
 
   final ChatController chat;
@@ -37,6 +45,75 @@ class QuestSession extends ChangeNotifier {
   /// The roles Bernard can switch between, e.g. Developer and Legal Advisor.
   final List<RoleConfig> roles;
   final ToolLocator _locator;
+  final CodexUsageReader _codexUsageReader;
+  final Map<AgentTool, String> usageStatus = {};
+  final Set<AgentTool> _refreshingUsage = {};
+  Timer? _usageTimer;
+  bool _disposed = false;
+
+  void startUsageMonitoring() {
+    if (chat.isPreview || _usageTimer != null) return;
+    unawaited(refreshUsage());
+    _usageTimer = Timer.periodic(const Duration(minutes: 2), (_) {
+      if (!isBusy) unawaited(refreshUsage());
+    });
+  }
+
+  Future<void> refreshUsage() async {
+    await Future.wait([refreshClaudeUsage(), refreshCodexUsage()]);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _usageTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> refreshCodexUsage() async {
+    if (chat.isPreview || _disposed || !_refreshingUsage.add(AgentTool.codex)) {
+      return;
+    }
+    final threadId = chat.stats(AgentTool.codex).sessionId;
+    usageStatus[AgentTool.codex] = 'Checking account usage…';
+    notifyListeners();
+    try {
+      final exe = _locator.codex();
+      if (exe == null) throw StateError('Codex CLI not found.');
+      final usage = await _codexUsageReader(exe, threadId);
+      if (_disposed) return;
+      chat.setUsagePercent(
+        AgentTool.codex,
+        usage.percent,
+        resets: usage.resetsAt == null
+            ? null
+            : formatResetTime(usage.resetsAt!),
+      );
+      usageStatus[AgentTool.codex] = usage.percent == null
+          ? 'No account allowance reported. Check Codex sign-in.'
+          : 'Account usage · most-used limit window';
+      if (threadId != null &&
+          chat.stats(AgentTool.codex).sessionId == threadId &&
+          usage.contextTokens != null &&
+          usage.contextWindow != null) {
+        final event = ContextSnapshot(
+          usage.contextTokens!,
+          window: usage.contextWindow,
+        );
+        chat.applyEvent(AgentTool.codex, event);
+        _record({'t': 'event', 'tool': 'codex', 'e': eventToJson(event)});
+      }
+    } on Object {
+      if (!_disposed) {
+        chat.setUsagePercent(AgentTool.codex, null);
+        usageStatus[AgentTool.codex] =
+            'Usage check failed. Check Codex sign-in and connection, then refresh.';
+      }
+    } finally {
+      _refreshingUsage.remove(AgentTool.codex);
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   /// The role the agents play right now (kept in the chat).
   RoleConfig get role => chat.role;
@@ -157,6 +234,7 @@ class QuestSession extends ChangeNotifier {
     store.touchProject(quest.project);
     _replay(entries);
     notifyListeners();
+    unawaited(refreshCodexUsage());
     if (!sameProject) {
       unawaited(refreshClaudeUsage());
       unawaited(refreshBranch());
@@ -351,26 +429,40 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
 
     if (tool == AgentTool.claude) unawaited(refreshClaudeUsage());
+    if (tool == AgentTool.codex) unawaited(refreshCodexUsage());
     // An agent may have switched or created a branch.
     unawaited(refreshBranch());
   }
 
   /// Updates the Claude pill from `claude -p "/usage"` (no tokens used).
-  /// Leaves the pill unchanged when the report can't be read.
+  /// Failed checks are marked unavailable instead of retaining stale data.
   Future<void> refreshClaudeUsage() async {
-    if (chat.isPreview) return;
+    if (chat.isPreview ||
+        _disposed ||
+        !_refreshingUsage.add(AgentTool.claude)) {
+      return;
+    }
+    usageStatus[AgentTool.claude] = 'Checking account usage…';
+    notifyListeners();
     final executable = _locator.claude();
-    if (executable == null) return;
+    AgentRun? usageRun;
+    var received = false;
     try {
+      if (executable == null) throw StateError('Claude CLI not found.');
       final run = await _start(
         AgentTool.claude,
         AgentCommand.claudeUsage(executable),
         _projectDir ?? Directory.systemTemp.path,
       );
-      await for (final event in run.events) {
+      usageRun = run;
+      await for (final event in run.events.timeout(
+        const Duration(seconds: 30),
+      )) {
+        if (_disposed) break;
         if (event is RunFinished && !event.isError) {
           final session = ClaudeUsageReport.parse(event.text)?.session;
           if (session != null) {
+            received = true;
             chat.setUsagePercent(
               AgentTool.claude,
               session.percentUsed,
@@ -379,8 +471,18 @@ class QuestSession extends ChangeNotifier {
           }
         }
       }
-    } on ProcessException {
-      // Not fatal: the pill just stays as it was.
+    } on Object {
+      // Report unavailable data instead of silently retaining a stale percentage.
+    } finally {
+      usageRun?.stop();
+      _refreshingUsage.remove(AgentTool.claude);
+      if (!_disposed) {
+        if (!received) chat.setUsagePercent(AgentTool.claude, null);
+        usageStatus[AgentTool.claude] = received
+            ? 'Account session usage'
+            : 'Usage check failed. Check Claude sign-in and connection, then refresh.';
+        notifyListeners();
+      }
     }
   }
 

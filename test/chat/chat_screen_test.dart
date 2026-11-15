@@ -197,7 +197,8 @@ void main() {
     // Both agents, with Claude's context from the sample run.
     expect(find.text('Context'), findsNWidgets(2));
     expect(find.text('31.3k of 1M'), findsOneWidget);
-    expect(find.text("Codex doesn't report its context size"), findsOneWidget);
+    expect(find.text('Waiting for context data from this quest'), findsOneWidget);
+    expect(find.byTooltip('Refresh account usage'), findsOneWidget);
     expect(find.text('lib/settings/settings_screen.dart'), findsWidgets);
 
     await tester.tap(find.byTooltip('Hide insights'));

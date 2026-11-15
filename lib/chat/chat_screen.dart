@@ -517,8 +517,8 @@ class _UsagePill extends StatelessWidget {
 
     return Tooltip(
       message: value == null
-          ? '${tool.label} usage unknown'
-          : '${tool.label}: ${value.round()}% of the current window used',
+          ? '${tool.label} usage unavailable — refresh in Insights'
+          : '${tool.label}: ${value.round()}% of the reported limit used',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(

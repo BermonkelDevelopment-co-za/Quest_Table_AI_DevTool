@@ -49,7 +49,7 @@ class ChatController extends ChangeNotifier {
 
   void setUsagePercent(AgentTool tool, double? percent, {String? resets}) {
     _usagePercent[tool] = percent;
-    if (resets != null) _usageResets[tool] = resets;
+    _usageResets[tool] = resets;
     notifyListeners();
   }
 
@@ -154,6 +154,7 @@ class ChatController extends ChangeNotifier {
         _findStep(event.toolUseId)?.result = event;
       case ContextSnapshot(:final tokens):
         stats.contextTokens = tokens;
+        if (event.window != null) stats.contextWindow = event.window;
       case RateLimitStatus():
         if (event.isLimited) {
           _limitNotice = LimitNotice(agent: agent, resetsAt: event.resetsAt);

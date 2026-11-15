@@ -63,9 +63,10 @@ class RateLimitStatus extends AgentEvent {
 /// How much of the context window the latest model call used (Claude:
 /// input plus cached tokens of its newest message).
 class ContextSnapshot extends AgentEvent {
-  const ContextSnapshot(this.tokens);
+  const ContextSnapshot(this.tokens, {this.window});
 
   final int tokens;
+  final int? window;
 }
 
 /// The run ended. Check [isError]: a failed Claude run can still report

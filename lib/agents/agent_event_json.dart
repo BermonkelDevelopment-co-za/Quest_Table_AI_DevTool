@@ -26,7 +26,11 @@ Map<String, Object?> eventToJson(AgentEvent event) => switch (event) {
     'resetsAt': event.resetsAt?.toUtc().toIso8601String(),
     'windowType': event.windowType,
   },
-  ContextSnapshot() => {'type': 'context', 'tokens': event.tokens},
+  ContextSnapshot() => {
+    'type': 'context',
+    'tokens': event.tokens,
+    'window': event.window,
+  },
   RunFinished() => {
     'type': 'finished',
     'isError': event.isError,
@@ -79,7 +83,10 @@ AgentEvent? eventFromJson(Object? json) {
         windowType: s('windowType'),
       );
     case 'context':
-      return ContextSnapshot(i(json['tokens']));
+      return ContextSnapshot(
+        i(json['tokens']),
+        window: (json['window'] as num?)?.toInt(),
+      );
     case 'finished':
       final usage = json['usage'];
       final u = usage is Map ? usage : const {};

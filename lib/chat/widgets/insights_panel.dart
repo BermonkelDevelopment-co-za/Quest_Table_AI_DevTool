@@ -47,7 +47,16 @@ class InsightsPanel extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
       children: [
-        const _SectionTitle('Environment'),
+        Row(
+          children: [
+            const Expanded(child: _SectionTitle('Environment')),
+            IconButton(
+              tooltip: 'Refresh account usage',
+              onPressed: session.refreshUsage,
+              icon: const Icon(Icons.refresh, size: 19),
+            ),
+          ],
+        ),
         const _Row(icon: Icons.laptop_windows_outlined, text: 'This computer'),
         _Row(
           icon: Icons.folder_outlined,
@@ -67,6 +76,9 @@ class InsightsPanel extends StatelessWidget {
             stats: chat.stats(tool),
             usagePercent: chat.usagePercent(tool),
             usageResets: chat.usageResets(tool),
+            usageHint:
+                session.usageStatus[tool] ??
+                'Use refresh to check account usage',
             projectDir: session.projectDir,
             onOpen: session.openOutput,
           ),
@@ -88,6 +100,7 @@ class _AgentSection extends StatelessWidget {
     required this.stats,
     required this.usagePercent,
     required this.usageResets,
+    required this.usageHint,
     required this.projectDir,
     required this.onOpen,
   });
@@ -96,6 +109,7 @@ class _AgentSection extends StatelessWidget {
   final AgentStats stats;
   final double? usagePercent;
   final String? usageResets;
+  final String usageHint;
   final String? projectDir;
   final ValueChanged<String> onOpen;
 
@@ -139,10 +153,10 @@ class _AgentSection extends StatelessWidget {
         _Meter(
           label: 'Usage',
           percent: usagePercent,
-          detail: usageResets == null ? null : 'resets $usageResets',
-          unknownHint: speaker.tool == AgentTool.codex
-              ? 'Shown when Codex reports a limit'
-              : 'Open a project to check',
+          detail: usageResets == null
+              ? usageHint
+              : '$usageHint · resets $usageResets',
+          unknownHint: usageHint,
         ),
         const SizedBox(height: 10),
         _Meter(
@@ -152,9 +166,10 @@ class _AgentSection extends StatelessWidget {
               ? null
               : '${formatCount(stats.contextTokens!)} of '
                     '${formatCount(stats.contextWindow!)}',
-          unknownHint: speaker.tool == AgentTool.codex
-              ? "Codex doesn't report its context size"
-              : 'Shown after the first run',
+          emptyLabel: stats.sessionId == null ? 'Not started' : 'Unavailable',
+          unknownHint: stats.sessionId == null
+              ? 'Start a quest to measure its context'
+              : 'Waiting for context data from this quest',
         ),
         const SizedBox(height: 10),
         Row(
@@ -196,12 +211,14 @@ class _Meter extends StatelessWidget {
     required this.percent,
     required this.unknownHint,
     this.detail,
+    this.emptyLabel = 'Unavailable',
   });
 
   final String label;
   final double? percent;
   final String unknownHint;
   final String? detail;
+  final String emptyLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +232,7 @@ class _Meter extends StatelessWidget {
         ? quest.warning
         : quest.accent;
     final shown = value == null
-        ? 'Unknown'
+        ? emptyLabel
         : value > 0 && value < 1
         ? '<1%'
         : '${value.round()}%';
