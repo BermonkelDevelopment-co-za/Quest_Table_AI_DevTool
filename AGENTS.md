@@ -15,13 +15,15 @@ plan, no Codex usage, no API). An Insights panel slides in from the right with t
 agent, usage, context, tokens, runs, last status and output files. Quests are saved and listed in a
 sidebar that slides in from the left (projects, their quests, recents). The Codex-style prompt bar picks the
 character, role, access level (read only / approve for me / full access) and each tool's model and effort.
+A terminal panel (Ctrl+`) slides up from the bottom with tabs of real PowerShell sessions in the project.
 Not built yet: automatic handover, `done_when` checks, retries,
 committing, the Legal Advisor's triggers.
 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
 - Target: **Windows desktop** (other platform folders exist from the template but aren't in use)
-- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `webview_windows` (needs the
+- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `webview_windows`, `xterm`,
+  `flutter_pty` (needs the
   WebView2 runtime, built into Windows 11); dev: `flutter_test`, `flutter_lints ^6.0.0`
 - Runs the installed CLIs with `dart:io` `Process.start` (never through a shell):
   Claude Code's `claude.exe` from the npm install, and Codex from `CODEX_CLI_PATH` in `~/.codex/config.toml`
@@ -77,6 +79,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   `%LOCALAPPDATA%\QuestTable\history\index.json` plus one `quests/<id>.jsonl` log per quest (role, prompts,
   notes, handovers, agent events); reopening a quest replays the log. `MemoryQuestStore` for tests/preview.
 - `lib/agents/agent_event_json.dart`: agent events to and from JSON for the quest logs
+- `lib/terminal/`: the terminal panel. `shell.dart` picks `shell_io.dart` (PowerShell in a Windows pseudo-console
+  via `flutter_pty`) or `shell_stub.dart` on the web; `terminal_panel.dart` renders tabs with `xterm`.
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
   `support/fake_process.dart` (fake processes and locator), `fixtures/` (real captured CLI output,

@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 00:42
+Last updated by: Claude Code — 2026-11-16 00:53
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -43,6 +43,12 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   `--dangerously-bypass-approvals-and-sandbox`, confirmed by a dialog). Models: Claude `--model`/`--effort`,
   Codex `-m` + `model_reasoning_effort`. Settings last until the app closes (not saved yet). 96 tests pass,
   checked in the preview, Windows build works. Not yet run with a non-default model or Full access for real.
+- **Terminal panel** (`lib/terminal/`): header icon or Ctrl+` (global key handler, works without focus); slides
+  up from the bottom, drag handle to resize, tabs (+ new, × close; closing the last hides the panel), each a real
+  PowerShell in the project folder via `flutter_pty`; tabs keep running while hidden; right-click copies the
+  selection or pastes; light/dark theme follows the app. Verified a real PowerShell through `flutter_pty` with a
+  script (typed command ran in the project folder, exit 0), 99 tests pass, Windows build works. Not yet opened
+  in the real Windows app window.
 - Verified earlier: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
   (`QT_REAL=1 flutter test test/real`) created `hello.txt` with the Write tool, ended `STATUS: DONE`
   (66k tokens), and the usage pill updated.

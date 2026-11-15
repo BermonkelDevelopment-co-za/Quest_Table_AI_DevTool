@@ -1,7 +1,10 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../chatgpt/chatgpt_tab.dart';
+import '../terminal/shell.dart';
+import '../terminal/terminal_panel.dart';
 import '../theme/app_theme.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
@@ -17,9 +20,16 @@ import 'widgets/step_group_tile.dart';
 /// The main screen: a header with the Quests / ChatGPT switch, then either
 /// the quest chat (conversation, limit card, prompt box) or the ChatGPT tab.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({required this.session, super.key});
+  const ChatScreen({
+    required this.session,
+    this.shellStarter = startShell,
+    super.key,
+  });
 
   final QuestSession session;
+
+  /// Starts the terminal's shells; replaced by a fake in tests.
+  final ShellStarter shellStarter;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -34,6 +44,13 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _chatGptOpened = false;
 
   bool _insightsOpen = false;
+  bool _terminalOpen = false;
+
+  void _toggleTerminal() {
+    if (_tab != _Tab.quests) return;
+    setState(() => _terminalOpen = !_terminalOpen);
+  }
+
   bool _sidebarOpen = false;
 
   QuestSession get _session => widget.session;
@@ -44,13 +61,28 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _chat.addListener(_onChange);
     _session.addListener(_onChange);
+    HardwareKeyboard.instance.addHandler(_onKey);
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _chat.removeListener(_onChange);
     _session.removeListener(_onChange);
     super.dispose();
+  }
+
+  /// Ctrl+` toggles the terminal, like VS Code. Handled for the whole window,
+  /// so it works whatever has focus (or when nothing does).
+  bool _onKey(KeyEvent event) {
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.backquote &&
+        HardwareKeyboard.instance.isControlPressed &&
+        _tab == _Tab.quests) {
+      _toggleTerminal();
+      return true;
+    }
+    return false;
   }
 
   void _onChange() => setState(() {});
@@ -91,6 +123,8 @@ class _ChatScreenState extends State<ChatScreen> {
               insightsOpen: _insightsOpen,
               onToggleInsights: () =>
                   setState(() => _insightsOpen = !_insightsOpen),
+              terminalOpen: _terminalOpen,
+              onToggleTerminal: _toggleTerminal,
             ),
             Expanded(
               // A stack keeps the ChatGPT page alive while you're in Quests,
@@ -105,7 +139,22 @@ class _ChatScreenState extends State<ChatScreen> {
                         open: _sidebarOpen,
                         onOpenProject: _pickProject,
                       ),
-                      Expanded(child: _questView(context, notice, hasProject)),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: _questView(context, notice, hasProject),
+                            ),
+                            TerminalPanel(
+                              open: _terminalOpen,
+                              workingDirectory: _session.projectDir,
+                              onClose: () =>
+                                  setState(() => _terminalOpen = false),
+                              shellStarter: widget.shellStarter,
+                            ),
+                          ],
+                        ),
+                      ),
                       InsightsPanel(session: _session, open: _insightsOpen),
                     ],
                   ),
@@ -273,6 +322,8 @@ class _Header extends StatelessWidget {
     required this.onTabChanged,
     required this.insightsOpen,
     required this.onToggleInsights,
+    required this.terminalOpen,
+    required this.onToggleTerminal,
   });
 
   final String projectName;
@@ -284,6 +335,8 @@ class _Header extends StatelessWidget {
   final ValueChanged<_Tab> onTabChanged;
   final bool insightsOpen;
   final VoidCallback onToggleInsights;
+  final bool terminalOpen;
+  final VoidCallback onToggleTerminal;
 
   @override
   Widget build(BuildContext context) {
@@ -406,6 +459,19 @@ class _Header extends StatelessWidget {
                     _UsagePill(tool: tool, percent: chat.usagePercent(tool)),
                   ],
                   const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: terminalOpen
+                        ? 'Hide terminal (Ctrl+`)'
+                        : 'Show terminal (Ctrl+`)',
+                    isSelected: terminalOpen,
+                    onPressed: tab == _Tab.quests ? onToggleTerminal : null,
+                    icon: const Icon(Icons.terminal, size: 20),
+                    selectedIcon: Icon(
+                      Icons.terminal,
+                      size: 20,
+                      color: quest.accent,
+                    ),
+                  ),
                   IconButton(
                     tooltip: insightsOpen ? 'Hide insights' : 'Show insights',
                     isSelected: insightsOpen,
