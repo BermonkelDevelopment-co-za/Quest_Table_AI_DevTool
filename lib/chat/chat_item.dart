@@ -1,0 +1,108 @@
+import '../agents/agent_event.dart';
+import '../agents/status_line.dart';
+
+/// The two tools that can play a role.
+enum AgentTool {
+  codex('Codex'),
+  claude('Claude');
+
+  const AgentTool(this.label);
+
+  final String label;
+
+  AgentTool get other => this == codex ? claude : codex;
+}
+
+/// One entry in the chat list.
+sealed class ChatItem {
+  const ChatItem();
+}
+
+/// What Bernard typed.
+class UserPrompt extends ChatItem {
+  const UserPrompt({required this.text, required this.agent});
+
+  final String text;
+  final AgentTool agent;
+}
+
+/// Text an agent wrote (Markdown).
+class AgentReply extends ChatItem {
+  const AgentReply({required this.agent, required this.text});
+
+  final AgentTool agent;
+  final String text;
+}
+
+/// Consecutive tool calls, shown as one collapsible row like
+/// "Read 2 files, ran a command".
+class StepGroup extends ChatItem {
+  StepGroup({required this.agent});
+
+  final AgentTool agent;
+  final List<AgentStep> steps = [];
+
+  bool get isRunning => steps.any((step) => step.isRunning);
+}
+
+/// One tool call and, once it arrives, its result.
+class AgentStep {
+  AgentStep(this.use);
+
+  final ToolUse use;
+  ToolResult? result;
+
+  bool get isRunning => result == null;
+  bool get failed => result?.isError ?? false;
+}
+
+/// The quest moved from one tool to the other.
+class HandoverNote extends ChatItem {
+  const HandoverNote({
+    required this.from,
+    required this.to,
+    required this.reason,
+  });
+
+  final AgentTool from;
+  final AgentTool to;
+  final String reason;
+}
+
+/// A short line from the app itself, not from an agent.
+class SystemNote extends ChatItem {
+  const SystemNote(this.text);
+
+  final String text;
+}
+
+/// The end of a run: tokens used and the role's STATUS line.
+class RunSummary extends ChatItem {
+  const RunSummary({
+    required this.agent,
+    required this.role,
+    required this.isError,
+    required this.usage,
+    this.status,
+    this.errorText,
+  });
+
+  final AgentTool agent;
+  final String role;
+  final bool isError;
+  final TokenUsage usage;
+
+  /// Null when the reply had no valid STATUS line.
+  final RoleStatus? status;
+
+  /// Only set for a failed run whose message wasn't already shown as a reply.
+  final String? errorText;
+}
+
+/// Shown above the composer while a tool is out of usage.
+class LimitNotice {
+  const LimitNotice({required this.agent, this.resetsAt});
+
+  final AgentTool agent;
+  final DateTime? resetsAt;
+}

@@ -13,9 +13,9 @@ The design so far lives in `config/roles/` (see below).
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
 - Target: **Windows desktop** (other platform folders exist from the template but aren't in use)
-- Dependencies: `cupertino_icons` only; dev: `flutter_test`, `flutter_lints ^6.0.0`
-- Planned (unverified, not added yet): parsing `codex exec --json` and
-  `claude -p --output-format stream-json --verbose` from `dart:io` `Process`, a Markdown widget, a YAML parser
+- Dependencies: `cupertino_icons`, `flutter_markdown_plus ^1.0.12`; dev: `flutter_test`, `flutter_lints ^6.0.0`
+- Planned (not added yet): running `codex exec --json` and
+  `claude -p --output-format stream-json --verbose` with `dart:io` `Process`, a YAML parser for `config/roles/`
 
 ## How to run
 ```bash
@@ -30,8 +30,22 @@ flutter test
 ```
 Lint rules: `package:flutter_lints/flutter.yaml` (see `analysis_options.yaml`). Format with `dart format .`
 
+To preview the UI in a browser (the chat screen has no Windows-only code yet):
+```bash
+flutter build web
+python -m http.server 8090 --bind 127.0.0.1 --directory build/web
+```
+
 ## Project layout
-- `lib/main.dart`: app entry point (still the template counter app)
+- `lib/main.dart`: app entry point; opens the chat with a sample conversation (preview mode)
+- `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
+- `lib/chat/`: the chat screen
+  - `chat_item.dart`: chat entries (prompt, reply, step group, handover, system note, run summary) and `AgentTool`
+  - `chat_controller.dart`: turns `AgentEvent`s from either tool into chat entries; limit notice, usage per tool
+  - `step_labels.dart`: "Read 2 files, ran a command", step titles, +/− line counts, token and time formatting
+  - `chat_screen.dart`: header with usage pills, reversed list (opens at the newest message), limit card, composer
+  - `widgets/`: Markdown replies, collapsible step groups, limit card, composer, small chat entries
+  - `demo_conversation.dart`: sample quest fed through the controller; remove once agents are connected
 - `lib/agents/agent_event.dart`: tool-neutral events (session started, text, tool use/result, rate limit, run finished, token usage)
 - `lib/agents/claude/claude_stream_parser.dart`: turns `claude -p --output-format stream-json --verbose` lines into events
 - `lib/agents/claude/claude_usage_report.dart`: reads the percentages from `claude -p "/usage"` (zero tokens)

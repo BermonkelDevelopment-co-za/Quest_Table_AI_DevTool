@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-15 23:15
+Last updated by: Claude Code — 2026-11-16 00:00
 
 ## Working on
 Initial project setup for Quest Table (agent control room app, Windows desktop, Flutter).
@@ -17,9 +17,15 @@ Initial project setup for Quest Table (agent control room app, Windows desktop, 
   Failure path verified on the real fixture; the success path (items, `turn.completed` usage) is built from the
   event/field names in the installed binary and tested only on hand-written samples.
 
+- Chat screen UI (`lib/chat/`, `lib/theme/`): Markdown replies, collapsible step groups with +/− line counts,
+  agent labels, handover divider, run summary with STATUS chip and tokens, limit card with "Hand over",
+  composer (Enter sends, Shift+Enter new line, tool picker), usage pills in the header, light and dark theme.
+  The app opens with a sample conversation (`demo_conversation.dart`, marked "Preview" in the header).
+  39 tests pass, analyzer clean; checked visually in a web build (light and dark).
+
 ## In progress (exactly where I stopped: file, function, what's left)
-Nothing in progress. `lib/main.dart` is still the template counter app. No process running code yet
-(the parsers only take lines of text).
+Nothing in progress. Sending a prompt only adds it plus a note that agents aren't connected:
+no process running code yet. The project dropdown in the header and the role chip are display-only.
 
 ## Next steps (numbered, specific)
 1. (Done) Claude success run and `/usage` report captured, see Gotchas.
@@ -31,13 +37,18 @@ Nothing in progress. `lib/main.dart` is still the template counter app. No proce
    whether `input_tokens` includes cached tokens). Replace the sample test with the real fixture.
    Also check whether `codex exec --json` reports `used_percent` anywhere; if not, the Codex usage bar
    needs another source.
-4. Build the first screen: pick a project folder, choose Codex or Claude, send a prompt, stream the reply (Markdown) and show tokens/usage.
+4. Connect the chat to real runs: an `AgentRunner` that starts `claude`/`codex` with `Process.start` in the
+   project folder (Claude: `claude.cmd` on Windows; Codex: path from `CODEX_CLI_PATH`; close stdin), feeds stdout
+   lines through the parsers into `ChatController.applyEvent`, and refreshes the Claude pill with `/usage`.
+   Then replace the demo in `main.dart` and make the project dropdown pick a folder.
 5. Then add the Developer role with automatic Codex → Claude handover from `config/roles/developer.yaml`.
 
 ## Gotchas / notes (bugs found, decisions made, things to avoid)
 - Decisions: one Developer role (Codex first, Claude backup) plus a Claude-only Legal Advisor. No separate Planner/QA/Reviewer roles (too much token use).
 - Agents run one at a time, never in parallel on the same folder.
-- Usage: Codex reports `used_percent` (seen in the installed binary). Claude Code reports `rate_limits` (5-hour / 7-day `used_percentage`) per its docs for Pro/Max, but not verified on this PC yet.
+- Usage: Codex has `used_percent` in its binary, not yet seen in `exec --json` output. Claude: `/usage` gives real percentages (verified).
+- UI: `Step` was renamed `AgentStep` because Flutter's Material library has its own `Step`.
+- UI: the chat list is reversed so it opens at the newest message; tests must scroll up to find older entries.
 - The Codex CLI is not on PATH; its folder name changes with every app update, so never hard-code it.
 - Installed CLIs: Claude Code 2.1.197 (npm, at `%APPDATA%\npm\claude`, logged in with claude.ai, Pro plan) and Codex CLI 0.169.0-alpha.11.1.
 - Captured fixtures (paths redacted), both failure cases:
