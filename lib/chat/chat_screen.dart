@@ -106,63 +106,66 @@ class _ChatScreenState extends State<ChatScreen> {
     final notice = _chat.limitNotice;
     final hasProject = _session.projectDir != null || _chat.isPreview;
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _Header(
-              projectName: _chat.isPreview
-                  ? 'quest_table'
-                  : _session.projectName ?? 'Choose a project',
-              chat: _chat,
-              onPickProject: _pickProject,
-              tab: _tab,
-              onTabChanged: _selectTab,
-              sidebarOpen: _sidebarOpen,
-              onToggleSidebar: () =>
-                  setState(() => _sidebarOpen = !_sidebarOpen),
-              insightsOpen: _insightsOpen,
-              onToggleInsights: () =>
-                  setState(() => _insightsOpen = !_insightsOpen),
-              terminalOpen: _terminalOpen,
-              onToggleTerminal: _toggleTerminal,
-            ),
-            Expanded(
-              // A stack keeps the ChatGPT page alive while you're in Quests,
-              // so switching back doesn't reload it.
-              child: IndexedStack(
-                index: _tab.index,
-                children: [
-                  Row(
-                    children: [
-                      QuestSidebar(
-                        session: _session,
-                        open: _sidebarOpen,
-                        onOpenProject: _pickProject,
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: _questView(context, notice, hasProject),
-                            ),
-                            TerminalPanel(
-                              open: _terminalOpen,
-                              workingDirectory: _session.projectDir,
-                              onClose: () =>
-                                  setState(() => _terminalOpen = false),
-                              shellStarter: widget.shellStarter,
-                            ),
-                          ],
-                        ),
-                      ),
-                      InsightsPanel(session: _session, open: _insightsOpen),
-                    ],
-                  ),
-                  _chatGptOpened ? const ChatGptTab() : const SizedBox(),
-                ],
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: context.quest.backdrop),
+        child: SafeArea(
+          child: Column(
+            children: [
+              _Header(
+                projectName: _chat.isPreview
+                    ? 'quest_table'
+                    : _session.projectName ?? 'Choose a project',
+                chat: _chat,
+                onPickProject: _pickProject,
+                tab: _tab,
+                onTabChanged: _selectTab,
+                sidebarOpen: _sidebarOpen,
+                onToggleSidebar: () =>
+                    setState(() => _sidebarOpen = !_sidebarOpen),
+                insightsOpen: _insightsOpen,
+                onToggleInsights: () =>
+                    setState(() => _insightsOpen = !_insightsOpen),
+                terminalOpen: _terminalOpen,
+                onToggleTerminal: _toggleTerminal,
               ),
-            ),
-          ],
+              Expanded(
+                // A stack keeps the ChatGPT page alive while you're in Quests,
+                // so switching back doesn't reload it.
+                child: IndexedStack(
+                  index: _tab.index,
+                  children: [
+                    Row(
+                      children: [
+                        QuestSidebar(
+                          session: _session,
+                          open: _sidebarOpen,
+                          onOpenProject: _pickProject,
+                        ),
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: _questView(context, notice, hasProject),
+                              ),
+                              TerminalPanel(
+                                open: _terminalOpen,
+                                workingDirectory: _session.projectDir,
+                                onClose: () =>
+                                    setState(() => _terminalOpen = false),
+                                shellStarter: widget.shellStarter,
+                              ),
+                            ],
+                          ),
+                        ),
+                        InsightsPanel(session: _session, open: _insightsOpen),
+                      ],
+                    ),
+                    _chatGptOpened ? const ChatGptTab() : const SizedBox(),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

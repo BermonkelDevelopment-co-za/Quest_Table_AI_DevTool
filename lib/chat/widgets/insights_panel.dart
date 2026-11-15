@@ -27,7 +27,7 @@ class InsightsPanel extends StatelessWidget {
       curve: Curves.easeOutCubic,
       width: open ? width : 0,
       decoration: BoxDecoration(
-        color: quest.surface,
+        gradient: quest.panelGradient,
         border: Border(left: BorderSide(color: quest.border)),
       ),
       child: ClipRect(

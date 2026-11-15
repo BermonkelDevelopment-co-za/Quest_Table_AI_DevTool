@@ -1,10 +1,11 @@
 # Handoff
-Last updated by: Codex — 2026-11-16 01:08 SAST
+Last updated by: Codex — 2026-11-16 01:12 SAST
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Applied the user-supplied Bermonkel light/dark references as styling only: icy light surfaces/navy text, deep navy dark surfaces/light text, cyan-blue primary and violet secondary accents, subtle background/panel gradients, blue composer border/glow, Segoe UI. Existing layout/content retained; terminal keeps its fixed PowerShell theme. Final flutter analyze clean; flutter test: 99 passed, 1 real-agent test skipped. Native visual review remains pending.
 - Terminal appearance updated at user request: fixed near-black background, light Consolas text, dark tabs and light controls in both app themes; supplied PowerShell icon added as assets/icons/powershell.png. flutter analyze passed and all 3 existing terminal widget tests passed. Not visually checked in the Windows app. This supersedes the earlier theme-following terminal description.
 - Codex inspection (2026-11-16): compared Claude's supplied screenshot with commit 8ce8a7e and the terminal implementation; working tree was clean. Re-ran flutter analyze (no issues) and flutter test (99 passed, 1 opt-in real CLI test skipped). No app code changed; Windows UI interaction and a fresh Windows build were not performed during this inspection.
 - Project setup: git, AGENTS.md, CLAUDE.md (`@AGENTS.md`), role files in `config/roles/` as assets, `.env` ignored.

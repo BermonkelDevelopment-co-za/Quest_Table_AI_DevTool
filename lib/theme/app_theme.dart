@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Quest Table's own colours: warm neutrals with the Bermonkel wizard-hat
-/// purple as the accent.
+/// Bermonkel's cool surfaces, cyan-blue accents and navy typography.
 @immutable
 class QuestColors extends ThemeExtension<QuestColors> {
   const QuestColors({
@@ -30,29 +29,47 @@ class QuestColors extends ThemeExtension<QuestColors> {
   final Color removed;
   final Color warning;
 
+  /// A restrained blue wash keeps large surfaces calm behind the conversation.
+  LinearGradient get backdrop => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [background, surface, userBubble],
+    stops: const [0, 0.65, 1],
+  );
+
+  LinearGradient get panelGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [surface, Color.lerp(surface, userBubble, 0.55)!],
+  );
+
+  Color get violet => background == light.background
+      ? const Color(0xFF843DDF)
+      : const Color(0xFFA56BFF);
+
   static const light = QuestColors(
-    background: Color(0xFFFAF9F7),
+    background: Color(0xFFF4F8FF),
     surface: Color(0xFFFFFFFF),
-    border: Color(0xFFE5E2DC),
-    muted: Color(0xFF77736C),
-    accent: Color(0xFF6B4FBB),
+    border: Color(0xFFBDD5F2),
+    muted: Color(0xFF526784),
+    accent: Color(0xFF006DDD),
     onAccent: Color(0xFFFFFFFF),
-    userBubble: Color(0xFFEFEDE8),
-    codeBackground: Color(0xFFF1EFEA),
+    userBubble: Color(0xFFE5F1FF),
+    codeBackground: Color(0xFFEBF2FC),
     added: Color(0xFF2E8B57),
     removed: Color(0xFFC0392B),
     warning: Color(0xFFB7791F),
   );
 
   static const dark = QuestColors(
-    background: Color(0xFF1C1B1A),
-    surface: Color(0xFF252422),
-    border: Color(0xFF3A3835),
-    muted: Color(0xFF9C978F),
-    accent: Color(0xFFA48BEA),
-    onAccent: Color(0xFF1C1B1A),
-    userBubble: Color(0xFF2E2C2A),
-    codeBackground: Color(0xFF2B2927),
+    background: Color(0xFF061326),
+    surface: Color(0xFF0C203A),
+    border: Color(0xFF294B72),
+    muted: Color(0xFFAFC5E1),
+    accent: Color(0xFF21BEF4),
+    onAccent: Color(0xFF061326),
+    userBubble: Color(0xFF102E50),
+    codeBackground: Color(0xFF091B32),
     added: Color(0xFF5FC48A),
     removed: Color(0xFFE57368),
     warning: Color(0xFFE0A84A),
@@ -70,13 +87,24 @@ ThemeData buildQuestTheme(Brightness brightness) {
   final colors = brightness == Brightness.light
       ? QuestColors.light
       : QuestColors.dark;
-  final scheme = ColorScheme.fromSeed(
-    seedColor: colors.accent,
-    brightness: brightness,
-    surface: colors.background,
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: colors.accent,
+        brightness: brightness,
+        surface: colors.background,
+      ).copyWith(
+        primary: colors.accent,
+        onPrimary: colors.onAccent,
+        secondary: colors.violet,
+        onSurface: brightness == Brightness.light
+            ? const Color(0xFF081630)
+            : const Color(0xFFF3F7FF),
+        onSurfaceVariant: colors.muted,
+        outline: colors.border,
+      );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'Segoe UI',
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.background,
     extensions: [colors],

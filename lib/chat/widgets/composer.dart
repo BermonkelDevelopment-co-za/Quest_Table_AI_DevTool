@@ -139,12 +139,12 @@ class _ComposerState extends State<Composer> {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
       decoration: BoxDecoration(
-        color: quest.surface,
+        gradient: quest.panelGradient,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: quest.border),
+        border: Border.all(color: quest.accent.withValues(alpha: 0.45)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
+            color: quest.accent.withValues(alpha: 0.12),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
