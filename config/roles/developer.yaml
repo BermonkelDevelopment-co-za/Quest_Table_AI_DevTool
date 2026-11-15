@@ -1,6 +1,15 @@
 name: Developer
 order: [codex, claude]     # Codex works until it can't, then Claude takes over
 
+# The characters who play this role, per tool.
+personas:
+  codex:
+    name: Codey
+    avatar: assets/avatars/codey.webp
+  claude:
+    name: Clyde
+    avatar: assets/avatars/clyde.webp
+
 responsibilities: |
   You own the whole task: plan, build, test, check and document it.
   1. Plan: read the task and the existing code. For anything bigger than a small fix,

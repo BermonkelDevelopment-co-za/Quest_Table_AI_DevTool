@@ -12,16 +12,20 @@ import 'theme/app_theme.dart';
 /// instead of running agents (used for the web preview).
 const _preview = bool.fromEnvironment('QT_PREVIEW');
 
+/// The roles in config/roles/, in the order the role picker shows them.
+const _roleFiles = ['developer.yaml', 'legal.yaml'];
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final role = await RoleConfig.load(rootBundle, 'developer.yaml');
-  final chat = ChatController(role: role.name, isPreview: _preview);
+  final roles = [
+    for (final file in _roleFiles) await RoleConfig.load(rootBundle, file),
+  ];
+  final chat = ChatController(role: roles.first, isPreview: _preview);
   if (_preview) loadDemoConversation(chat);
-  if (role.order.isNotEmpty) chat.selectAgent(role.order.first);
 
   runApp(
     QuestTableApp(
-      session: QuestSession(chat: chat, role: role),
+      session: QuestSession(chat: chat, roles: roles),
     ),
   );
 }

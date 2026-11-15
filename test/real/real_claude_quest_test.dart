@@ -27,9 +27,8 @@ void main() {
         common: File('config/roles/_common.yaml').readAsStringSync(),
         role: File('config/roles/developer.yaml').readAsStringSync(),
       );
-      final chat = ChatController(role: role.name);
-      final session = QuestSession(chat: chat, role: role)
-        ..openProject(project.path);
+      final chat = ChatController(role: role);
+      final session = QuestSession(chat: chat)..openProject(project.path);
       chat.selectAgent(AgentTool.claude);
 
       await session.send(

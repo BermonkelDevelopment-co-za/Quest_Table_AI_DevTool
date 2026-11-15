@@ -19,6 +19,15 @@ void main() {
     tuning: {},
   );
 
+  const legal = RoleConfig(
+    name: 'Legal Advisor',
+    order: [AgentTool.claude],
+    sharedInstructions: '',
+    responsibilities: '',
+    tuning: {},
+    personas: {AgentTool.claude: Persona(name: 'CLuhan')},
+  );
+
   /// The preview app with the sample conversation.
   Future<ChatController> pumpApp(
     WidgetTester tester, {
@@ -28,11 +37,11 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    final chat = ChatController(isPreview: preview);
+    final chat = ChatController(role: role, isPreview: preview);
     if (preview) loadDemoConversation(chat);
     final session = QuestSession(
       chat: chat,
-      role: role,
+      roles: const [role, legal],
       locator: FakeLocator(),
       starter: FakeStarter((_, _) => FakeProcess()).start,
     );
@@ -135,5 +144,18 @@ void main() {
     expect(find.text('Codex is out of usage'), findsNothing);
     expect(chat.activeAgent, AgentTool.claude);
     expect(chat.items.last, isA<HandoverNote>());
+  });
+
+  testWidgets('the role picker switches to CLuhan', (tester) async {
+    final chat = await pumpApp(tester);
+
+    await tester.tap(find.byTooltip('Choose the role'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Legal Advisor').last);
+    await tester.pumpAndSettle();
+
+    expect(chat.role.name, 'Legal Advisor');
+    expect(find.text('Give CLuhan a quest…'), findsOneWidget);
+    expect(find.text('Now talking to CLuhan · Legal Advisor'), findsOneWidget);
   });
 }

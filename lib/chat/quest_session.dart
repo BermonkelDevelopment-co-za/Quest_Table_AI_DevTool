@@ -16,14 +16,20 @@ import 'chat_item.dart';
 class QuestSession extends ChangeNotifier {
   QuestSession({
     required this.chat,
-    required this.role,
+    List<RoleConfig>? roles,
     ToolLocator? locator,
     this.starter,
-  }) : _locator = locator ?? ToolLocator();
+  }) : roles = roles ?? [chat.role],
+       _locator = locator ?? ToolLocator();
 
   final ChatController chat;
-  final RoleConfig role;
+
+  /// The roles Bernard can switch between, e.g. Developer and Legal Advisor.
+  final List<RoleConfig> roles;
   final ToolLocator _locator;
+
+  /// The role the agents play right now (kept in the chat).
+  RoleConfig get role => chat.role;
 
   /// Starts processes; replaced by a fake in tests.
   final ProcessStarter? starter;
@@ -31,8 +37,9 @@ class QuestSession extends ChangeNotifier {
   String? _projectDir;
   String? get projectDir => _projectDir;
 
-  /// Each tool's session in this project, so follow-up prompts continue it.
-  final Map<AgentTool, String> _sessionIds = {};
+  /// Each role's session per tool in this project, so follow-up prompts
+  /// continue it. Keyed by role, so CLuhan never resumes Codey's session.
+  final Map<(String, AgentTool), String> _sessionIds = {};
 
   AgentRun? _run;
   bool get isBusy => _run != null;
@@ -57,6 +64,19 @@ class QuestSession extends ChangeNotifier {
     unawaited(refreshClaudeUsage());
   }
 
+  /// Switches to another role, e.g. from the Developers to CLuhan.
+  void selectRole(RoleConfig next) {
+    if (isBusy || identical(next, role)) return;
+    chat.setRole(next);
+    final speaker = chat.activeSpeaker;
+    chat.addSystemNote('Now talking to ${speaker.name} · ${speaker.role}');
+    notifyListeners();
+  }
+
+  /// A handover needs a second tool that plays the same role.
+  bool canHandOver(AgentTool from) =>
+      role.order.contains(from.other) && role.order.contains(from);
+
   Future<void> send(String quest) async {
     if (isBusy) return;
     chat.addPrompt(quest);
@@ -80,11 +100,17 @@ class QuestSession extends ChangeNotifier {
     final notice = chat.limitNotice;
     final from = notice?.agent ?? chat.activeAgent;
     final to = from.other;
+    if (!canHandOver(from)) {
+      chat.addSystemNote(
+        '${role.speaker(from).name} has no backup in the ${role.name} role.',
+      );
+      return;
+    }
     chat.handOver(
       from: from,
       to: to,
       reason: notice != null
-          ? '${from.label} ran out of usage'
+          ? '${role.speaker(from).name} ran out of usage'
           : 'Handed over by you',
     );
     final quest = _lastQuest;
@@ -108,7 +134,8 @@ class QuestSession extends ChangeNotifier {
       return;
     }
 
-    final resumeId = _sessionIds[tool];
+    final key = (role.name, tool);
+    final resumeId = _sessionIds[key];
     final command = switch (tool) {
       AgentTool.claude => AgentCommand.claude(
         executable: executable,
@@ -135,7 +162,7 @@ class QuestSession extends ChangeNotifier {
     _run = run;
     notifyListeners();
     await for (final event in run.events) {
-      if (event is SessionStarted) _sessionIds[tool] = event.sessionId;
+      if (event is SessionStarted) _sessionIds[key] = event.sessionId;
       if (event is RateLimitStatus && event.isLimited) {
         chat.setUsagePercent(tool, 100);
       }

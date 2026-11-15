@@ -13,6 +13,26 @@ enum AgentTool {
   AgentTool get other => this == codex ? claude : codex;
 }
 
+/// Who is talking: a tool playing a role, usually as a named character
+/// (e.g. Codey, the Codex Developer).
+class Speaker {
+  const Speaker({
+    required this.tool,
+    required this.name,
+    required this.role,
+    this.avatar,
+  });
+
+  final AgentTool tool;
+
+  /// The character's name, or the tool's name when the role has none.
+  final String name;
+  final String role;
+
+  /// Asset path of the avatar, if the character has one.
+  final String? avatar;
+}
+
 /// One entry in the chat list.
 sealed class ChatItem {
   const ChatItem();
@@ -28,19 +48,23 @@ class UserPrompt extends ChatItem {
 
 /// Text an agent wrote (Markdown).
 class AgentReply extends ChatItem {
-  const AgentReply({required this.agent, required this.text});
+  const AgentReply({required this.speaker, required this.text});
 
-  final AgentTool agent;
+  final Speaker speaker;
   final String text;
+
+  AgentTool get agent => speaker.tool;
 }
 
 /// Consecutive tool calls, shown as one collapsible row like
 /// "Read 2 files, ran a command".
 class StepGroup extends ChatItem {
-  StepGroup({required this.agent});
+  StepGroup({required this.speaker});
 
-  final AgentTool agent;
+  final Speaker speaker;
   final List<AgentStep> steps = [];
+
+  AgentTool get agent => speaker.tool;
 
   bool get isRunning => steps.any((step) => step.isRunning);
 }
@@ -56,7 +80,7 @@ class AgentStep {
   bool get failed => result?.isError ?? false;
 }
 
-/// The quest moved from one tool to the other.
+/// The quest moved from one character to another.
 class HandoverNote extends ChatItem {
   const HandoverNote({
     required this.from,
@@ -64,8 +88,8 @@ class HandoverNote extends ChatItem {
     required this.reason,
   });
 
-  final AgentTool from;
-  final AgentTool to;
+  final Speaker from;
+  final Speaker to;
   final String reason;
 }
 
@@ -79,18 +103,18 @@ class SystemNote extends ChatItem {
 /// The end of a run: tokens used and the role's STATUS line.
 class RunSummary extends ChatItem {
   const RunSummary({
-    required this.agent,
-    required this.role,
+    required this.speaker,
     required this.isError,
     required this.usage,
     this.status,
     this.errorText,
   });
 
-  final AgentTool agent;
-  final String role;
+  final Speaker speaker;
   final bool isError;
   final TokenUsage usage;
+
+  AgentTool get agent => speaker.tool;
 
   /// Null when the reply had no valid STATUS line.
   final RoleStatus? status;

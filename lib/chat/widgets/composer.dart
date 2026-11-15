@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../roles/role_config.dart';
 import '../../theme/app_theme.dart';
 import '../chat_item.dart';
+import 'speaker_avatar.dart';
 
 /// The prompt box: Enter sends, Shift+Enter adds a new line. While an agent
 /// is working, the send button becomes a stop button.
@@ -13,6 +15,8 @@ class Composer extends StatefulWidget {
     required this.enabled,
     required this.onAgentChanged,
     required this.onSend,
+    this.roles = const [],
+    this.onRoleChanged,
     this.isRunning = false,
     this.onStop,
     this.hintText,
@@ -20,9 +24,13 @@ class Composer extends StatefulWidget {
   });
 
   final AgentTool agent;
-  final String role;
+  final RoleConfig role;
+
+  /// All roles; with more than one, the role chip becomes a picker.
+  final List<RoleConfig> roles;
   final bool enabled;
   final ValueChanged<AgentTool> onAgentChanged;
+  final ValueChanged<RoleConfig>? onRoleChanged;
   final ValueChanged<String> onSend;
   final bool isRunning;
   final VoidCallback? onStop;
@@ -98,7 +106,7 @@ class _ComposerState extends State<Composer> {
             decoration: InputDecoration.collapsed(
               hintText:
                   widget.hintText ??
-                  'Give your ${widget.agent.label} ${widget.role} a quest…',
+                  'Give ${widget.role.speaker(widget.agent).name} a quest…',
               hintStyle: TextStyle(color: quest.muted),
             ),
           ),
@@ -106,22 +114,51 @@ class _ComposerState extends State<Composer> {
           Row(
             children: [
               PopupMenuButton<AgentTool>(
-                tooltip: 'Choose the tool',
-                enabled: !widget.isRunning,
+                tooltip: 'Who takes the quest',
+                enabled: !widget.isRunning && widget.role.order.length > 1,
                 initialValue: widget.agent,
                 onSelected: widget.onAgentChanged,
                 itemBuilder: (_) => [
-                  for (final tool in AgentTool.values)
-                    PopupMenuItem(value: tool, child: Text(tool.label)),
+                  for (final tool in widget.role.order)
+                    PopupMenuItem(
+                      value: tool,
+                      child: _SpeakerOption(widget.role.speaker(tool)),
+                    ),
                 ],
                 child: _Chip(
-                  icon: Icons.auto_awesome,
-                  label: widget.agent.label,
-                  trailing: Icons.expand_more,
+                  leading: SpeakerAvatar(
+                    widget.role.speaker(widget.agent),
+                    size: 20,
+                  ),
+                  label: widget.role.speaker(widget.agent).name,
+                  trailing: widget.role.order.length > 1
+                      ? Icons.expand_more
+                      : null,
                 ),
               ),
               const SizedBox(width: 6),
-              _Chip(icon: Icons.shield_outlined, label: widget.role),
+              PopupMenuButton<RoleConfig>(
+                tooltip: 'Choose the role',
+                enabled:
+                    !widget.isRunning &&
+                    widget.roles.length > 1 &&
+                    widget.onRoleChanged != null,
+                initialValue: widget.role,
+                onSelected: widget.onRoleChanged,
+                itemBuilder: (_) => [
+                  for (final role in widget.roles)
+                    PopupMenuItem(value: role, child: Text(role.name)),
+                ],
+                child: _Chip(
+                  leading: Icon(
+                    Icons.shield_outlined,
+                    size: 16,
+                    color: quest.muted,
+                  ),
+                  label: widget.role.name,
+                  trailing: widget.roles.length > 1 ? Icons.expand_more : null,
+                ),
+              ),
               const Spacer(),
               if (widget.isRunning)
                 IconButton.filled(
@@ -155,10 +192,32 @@ class _ComposerState extends State<Composer> {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({required this.icon, required this.label, this.trailing});
+/// A character in the "who takes the quest" menu.
+class _SpeakerOption extends StatelessWidget {
+  const _SpeakerOption(this.speaker);
 
-  final IconData icon;
+  final Speaker speaker;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      SpeakerAvatar(speaker, size: 24),
+      const SizedBox(width: 10),
+      Text(speaker.name),
+      const SizedBox(width: 8),
+      Text(
+        speaker.tool.label,
+        style: TextStyle(fontSize: 12.5, color: context.quest.muted),
+      ),
+    ],
+  );
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.leading, required this.label, this.trailing});
+
+  final Widget leading;
   final String label;
   final IconData? trailing;
 
@@ -170,7 +229,7 @@ class _Chip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: quest.muted),
+          leading,
           const SizedBox(width: 6),
           Text(label, style: TextStyle(fontSize: 13.5, color: quest.muted)),
           if (trailing != null) Icon(trailing, size: 16, color: quest.muted),

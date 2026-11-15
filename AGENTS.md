@@ -7,10 +7,11 @@ one at a time, and hands work between them through `HANDOFF.md` and git commits.
 It shows the agents' output in a chat view, checks completion criteria with real commands,
 and shows usage bars for both tools.
 
-Current state: the chat screen runs real Claude and Codex quests in a chosen project folder with the
-Developer role, streams their output, refreshes Claude usage, and supports stop and a manual handover
-from the limit card. Not built yet: automatic handover, `done_when` checks, retries, committing, the
-Legal Advisor role.
+Current state: the chat screen runs real Claude and Codex quests in a chosen project folder, streams
+their output, refreshes Claude usage, and supports stop and a manual handover from the limit card.
+Two roles with characters: Developer (Codey on Codex, Clyde on Claude) and Legal Advisor (CLuhan on
+Claude), picked in the input box. Not built yet: automatic handover, `done_when` checks, retries,
+committing, the Legal Advisor's triggers.
 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
@@ -47,15 +48,18 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 
 ## Project layout
 - `lib/main.dart`: loads the Developer role and opens the chat (`QT_PREVIEW=true` shows the sample conversation)
-- `lib/roles/role_config.dart`: reads `config/roles/*.yaml` (order, responsibilities, per-tool tuning)
+- `lib/roles/role_config.dart`: reads `config/roles/*.yaml` (order, responsibilities, per-tool tuning,
+  personas); `speaker(tool)` gives the character name and avatar
 - `lib/agents/`
   - `agent_event.dart`: tool-neutral events (session started, text, tool use/result, rate limit, run finished, token usage)
   - `agent_run.dart`: `AgentCommand` (the CLI arguments per tool) and `AgentRun` (one process as a stream of events)
   - `tool_locator.dart`: finds `claude.exe` and the Codex executable
   - `claude/claude_stream_parser.dart`, `claude/claude_usage_report.dart`, `codex/codex_stream_parser.dart`, `status_line.dart`
 - `lib/chat/`
-  - `quest_session.dart`: project folder, send, stop, handover, Claude usage refresh; one run at a time
-  - `chat_controller.dart`, `chat_item.dart`: chat state built from events
+  - `quest_session.dart`: project folder, role switching, send, stop, handover, Claude usage refresh;
+    one run at a time; tool sessions are kept per role
+  - `chat_controller.dart`, `chat_item.dart`: chat state built from events; each item stores its `Speaker`
+    (character, role, avatar) so the chat stays right after a role switch
   - `chat_screen.dart`, `widgets/`, `step_labels.dart`: the UI
   - `demo_conversation.dart`: sample quest for the preview and tests
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
@@ -64,9 +68,11 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   personal paths redacted), `real/` (opt-in real run)
 - `config/roles/`: role definitions, registered as assets in `pubspec.yaml`
   - `_common.yaml`: rules every role gets (stay in scope, honest results, `STATUS:` line)
-  - `developer.yaml`: Developer role, used by the app (order, responsibilities, tuning)
-  - `legal.yaml`: Legal Advisor, Claude only (not used by the app yet)
-  - Used today: `name`, `order`, `responsibilities`, `tuning`. Not yet: `done_when`, `switch_when`, `pause_when`, retries.
+  - `developer.yaml`: Developer role (Codey on Codex first, Clyde on Claude as backup)
+  - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
+  - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `done_when`, `switch_when`,
+    `pause_when`, retries, `triggers`, `may_edit` (only enforced through Claude's allowed tools).
+- `assets/avatars/`: character avatars (`codey.webp`, `clyde.webp`, `cluhan.webp`), registered as assets
 - `windows/`: Windows runner (CMake)
 
 ## Off-limits (don't edit by hand)

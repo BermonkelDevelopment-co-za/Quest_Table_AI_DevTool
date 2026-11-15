@@ -28,6 +28,16 @@ class ToolTuning {
   final String extraInstructions;
 }
 
+/// A character who plays a role with one tool.
+class Persona {
+  const Persona({required this.name, this.avatar});
+
+  final String name;
+
+  /// Asset path, e.g. `assets/avatars/codey.webp`.
+  final String? avatar;
+}
+
 /// A role from config/roles/, combined with the shared rules in _common.yaml.
 class RoleConfig {
   const RoleConfig({
@@ -36,7 +46,17 @@ class RoleConfig {
     required this.sharedInstructions,
     required this.responsibilities,
     required this.tuning,
+    this.personas = const {},
   });
+
+  /// A role with no instructions or characters, for tests and fallbacks.
+  static const basic = RoleConfig(
+    name: 'Developer',
+    order: AgentTool.values,
+    sharedInstructions: '',
+    responsibilities: '',
+    tuning: {},
+  );
 
   final String name;
 
@@ -46,7 +66,22 @@ class RoleConfig {
   final String responsibilities;
   final Map<AgentTool, ToolTuning> tuning;
 
+  /// The character each tool plays in this role, e.g. Codey for Codex.
+  final Map<AgentTool, Persona> personas;
+
   ToolTuning tuningFor(AgentTool tool) => tuning[tool] ?? const ToolTuning();
+
+  /// Who [tool] is in this role: the persona's name and avatar, or just the
+  /// tool's name when the role has no character for it.
+  Speaker speaker(AgentTool tool) {
+    final persona = personas[tool];
+    return Speaker(
+      tool: tool,
+      name: persona?.name ?? tool.label,
+      role: name,
+      avatar: persona?.avatar,
+    );
+  }
 
   /// The instructions a tool gets for this role: shared rules, the role's
   /// responsibilities, and that tool's extra instructions.
@@ -68,6 +103,7 @@ class RoleConfig {
     final commonYaml = _map(loadYaml(common));
     final roleYaml = _map(loadYaml(role));
     final tuningYaml = _map(roleYaml['tuning']);
+    final personasYaml = _map(roleYaml['personas']);
 
     final order = [
       for (final name in _list(roleYaml['order']))
@@ -83,6 +119,15 @@ class RoleConfig {
         for (final tool in AgentTool.values)
           if (tuningYaml[tool.name] != null)
             tool: _tuning(_map(tuningYaml[tool.name])),
+      },
+      personas: {
+        for (final tool in AgentTool.values)
+          if (_map(personasYaml[tool.name]) case final persona
+              when _string(persona['name']) != null)
+            tool: Persona(
+              name: _string(persona['name'])!,
+              avatar: _string(persona['avatar']),
+            ),
       },
     );
   }

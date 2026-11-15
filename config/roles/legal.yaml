@@ -2,6 +2,11 @@ name: Legal Advisor
 order: [claude]            # Claude only; never uses Codex usage
 run: on_demand             # not part of every task; run it yourself or on the triggers below
 
+personas:
+  claude:
+    name: CLuhan
+    avatar: assets/avatars/cluhan.webp
+
 # The app can suggest a legal check when one of these happens:
 triggers:
   - before_release                       # before publishing to Play Store / App Store / web

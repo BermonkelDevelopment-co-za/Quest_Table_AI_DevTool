@@ -5,10 +5,13 @@ import 'dart:io';
 /// Both are started directly, never through a shell, so prompts with quotes,
 /// `&` or `%` reach the tool unchanged.
 class ToolLocator {
-  ToolLocator({Map<String, String>? environment})
-    : _env = environment ?? Platform.environment;
+  ToolLocator({Map<String, String>? environment}) : _override = environment;
 
-  final Map<String, String> _env;
+  final Map<String, String>? _override;
+
+  /// Read only when a tool is looked up, so creating a locator also works
+  /// where there's no process environment (the web preview).
+  Map<String, String> get _env => _override ?? Platform.environment;
 
   /// npm installs a `claude.cmd` shim; the real program is the `claude.exe`
   /// it calls. Returns null when Claude Code isn't installed through npm.

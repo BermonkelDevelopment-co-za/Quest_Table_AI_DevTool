@@ -9,12 +9,20 @@ import '../step_labels.dart';
 class LimitCard extends StatelessWidget {
   const LimitCard({
     required this.notice,
+    required this.from,
+    required this.to,
     required this.onHandOver,
     required this.onDismiss,
     super.key,
   });
 
   final LimitNotice notice;
+
+  /// The character who ran out, e.g. Codey.
+  final Speaker from;
+
+  /// Who takes over, e.g. Clyde; null when the role has no backup.
+  final Speaker? to;
   final VoidCallback onHandOver;
   final VoidCallback onDismiss;
 
@@ -59,11 +67,14 @@ class LimitCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '$resets Hand the quest to ${agent.other.label}, '
-                      'or wait.',
-                      style: TextStyle(fontSize: 13.5, color: quest.muted),
-                    ),
+                    Text(switch (to) {
+                      final to? =>
+                        '$resets Hand the quest from ${from.name} to '
+                            '${to.name}, or wait.',
+                      null =>
+                        '$resets ${from.name} has no backup, so wait '
+                            'for the reset.',
+                    }, style: TextStyle(fontSize: 13.5, color: quest.muted)),
                   ],
                 ),
               ),
@@ -73,12 +84,14 @@ class LimitCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               OutlinedButton(onPressed: onDismiss, child: const Text('Wait')),
-              const SizedBox(width: 8),
-              FilledButton.icon(
-                onPressed: onHandOver,
-                icon: const Icon(Icons.swap_horiz, size: 18),
-                label: Text('Hand over to ${agent.other.label}'),
-              ),
+              if (to case final to?) ...[
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: onHandOver,
+                  icon: const Icon(Icons.swap_horiz, size: 18),
+                  label: Text('Hand over to ${to.name}'),
+                ),
+              ],
             ],
           );
 

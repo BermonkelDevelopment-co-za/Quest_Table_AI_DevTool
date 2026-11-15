@@ -60,9 +60,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Role definitions (Developer, Legal Advisor) loaded by the app at runtime.
+  # Role definitions (Developer, Legal Advisor) loaded by the app at runtime,
+  # and the characters' avatars.
   assets:
     - config/roles/
+    - assets/avatars/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-15 23:28
+Last updated by: Claude Code — 2026-11-15 23:47
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -17,7 +17,11 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
     stop, hand over from the limit card (the other tool gets a continuation prompt pointing at HANDOFF.md),
     Claude usage pill refreshed with `/usage` on open and after each Claude run.
   - Screen: project name opens a folder picker; send turns into stop while running; "… is working" line.
-- Verified: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
+- **Characters and roles**: `personas` in the role files (Codey, Clyde, CLuhan) with avatars in
+  `assets/avatars/`; chat labels, handover divider ("Quest passed from Codey to Clyde"), run summaries, the
+  working line and the input box use them. Role picker in the input box switches to the Legal Advisor
+  (Claude only: no tool picker, no handover button). Checked in the web preview and with tests (64 pass).
+- Verified earlier: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
   (`QT_REAL=1 flutter test test/real`) created `hello.txt` with the Write tool, ended `STATUS: DONE`
   (66k tokens), and the usage pill updated.
 
@@ -50,6 +54,9 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
 - Usage: Claude `/usage` gives real percentages at 0 tokens (verified). Codex `used_percent` not yet seen in `exec --json`;
   the Codex pill only goes to 100% when a usage-limit error arrives.
 - `developer.yaml` Claude instructions now say "If you are taking over from Codex…", since a quest can start with Claude.
+- Characters: the Claude and OpenAI style marks on the avatars are fine for a personal tool; replace them
+  before publishing the app or the art.
+- `ToolLocator` reads the environment lazily; creating it eagerly crashed the web preview.
 - UI: `Step` was renamed `AgentStep` because Flutter's Material library has its own `Step`.
 - UI: the chat list is reversed so it opens at the newest message; tests must scroll up to find older entries.
 - Installed CLIs: Claude Code 2.1.197 (npm, logged in with claude.ai, Pro plan) and Codex CLI 0.169.0-alpha.11.1.

@@ -93,6 +93,10 @@ class _ChatScreenState extends State<ChatScreen> {
                     if (notice != null && !_session.isBusy) ...[
                       LimitCard(
                         notice: notice,
+                        from: _chat.role.speaker(notice.agent),
+                        to: _session.canHandOver(notice.agent)
+                            ? _chat.role.speaker(notice.agent.other)
+                            : null,
                         onHandOver: _session.handOver,
                         onDismiss: _chat.dismissLimitNotice,
                       ),
@@ -101,6 +105,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     Composer(
                       agent: _chat.activeAgent,
                       role: _chat.role,
+                      roles: _session.roles,
+                      onRoleChanged: _session.selectRole,
                       enabled: hasProject,
                       isRunning: _session.isBusy,
                       onStop: _session.stop,
@@ -124,12 +130,13 @@ class _ChatScreenState extends State<ChatScreen> {
   /// starts talking.
   List<Widget> _entries(BuildContext context) {
     final entries = <Widget>[];
-    AgentTool? lastSpeaker;
+    Speaker? lastSpeaker;
 
-    void labelFor(AgentTool agent) {
-      if (agent != lastSpeaker) {
-        entries.add(AgentLabel(agent: agent, role: _chat.role));
-        lastSpeaker = agent;
+    void labelFor(Speaker speaker) {
+      if (speaker.name != lastSpeaker?.name ||
+          speaker.role != lastSpeaker?.role) {
+        entries.add(AgentLabel(speaker));
+        lastSpeaker = speaker;
       }
     }
 
@@ -139,10 +146,10 @@ class _ChatScreenState extends State<ChatScreen> {
           entries.add(UserPromptBubble(item));
           lastSpeaker = null;
         case AgentReply():
-          labelFor(item.agent);
+          labelFor(item.speaker);
           entries.add(MessageMarkdown(item.text));
         case StepGroup():
-          labelFor(item.agent);
+          labelFor(item.speaker);
           entries.add(StepGroupTile(item));
         case RunSummary():
           entries.add(RunSummaryLine(item));
@@ -154,7 +161,7 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
     if (_session.isBusy && _chat.items.isNotEmpty) {
-      entries.add(_WorkingLine(agent: _chat.activeAgent));
+      entries.add(_WorkingLine(speaker: _chat.activeSpeaker));
     }
     return entries;
   }
@@ -174,11 +181,11 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 }
 
-/// "Claude is working…" while a run is in progress.
+/// "Codey is working…" while a run is in progress.
 class _WorkingLine extends StatelessWidget {
-  const _WorkingLine({required this.agent});
+  const _WorkingLine({required this.speaker});
 
-  final AgentTool agent;
+  final Speaker speaker;
 
   @override
   Widget build(BuildContext context) {
@@ -195,7 +202,7 @@ class _WorkingLine extends StatelessWidget {
         ),
         const SizedBox(width: 10),
         Text(
-          '${agent.label} is working…',
+          '${speaker.name} is working…',
           style: TextStyle(fontSize: 13.5, color: quest.muted),
         ),
       ],

@@ -2,24 +2,32 @@ import 'package:flutter/foundation.dart';
 
 import '../agents/agent_event.dart';
 import '../agents/status_line.dart';
+import '../roles/role_config.dart';
 import 'chat_item.dart';
 
 /// Holds the chat for one project and turns agent events into chat items.
 /// Both tools feed the same chat, so a handover continues in the same window.
 class ChatController extends ChangeNotifier {
-  ChatController({this.role = 'Developer', this.isPreview = false});
-
-  /// The role the agents play in this chat.
-  final String role;
+  ChatController({RoleConfig role = RoleConfig.basic, this.isPreview = false})
+    : _role = role,
+      _activeAgent = role.order.first;
 
   /// True while the chat shows sample data instead of real runs.
   final bool isPreview;
 
+  RoleConfig _role;
+
+  /// The role the agents currently play in this chat.
+  RoleConfig get role => _role;
+
   final List<ChatItem> _items = [];
   List<ChatItem> get items => List.unmodifiable(_items);
 
-  AgentTool _activeAgent = AgentTool.codex;
+  AgentTool _activeAgent;
   AgentTool get activeAgent => _activeAgent;
+
+  /// Who the active tool is in the current role, e.g. Codey.
+  Speaker get activeSpeaker => _role.speaker(_activeAgent);
 
   bool _isRunning = false;
   bool get isRunning => _isRunning;
@@ -37,8 +45,17 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches the role; the role's first tool becomes active.
+  void setRole(RoleConfig role) {
+    if (identical(role, _role)) return;
+    _role = role;
+    _activeAgent = role.order.first;
+    notifyListeners();
+  }
+
+  /// Only tools that play the current role can be chosen.
   void selectAgent(AgentTool agent) {
-    if (agent == _activeAgent) return;
+    if (agent == _activeAgent || !_role.order.contains(agent)) return;
     _activeAgent = agent;
     notifyListeners();
   }
@@ -61,7 +78,13 @@ class ChatController extends ChangeNotifier {
     required AgentTool to,
     required String reason,
   }) {
-    _items.add(HandoverNote(from: from, to: to, reason: reason));
+    _items.add(
+      HandoverNote(
+        from: _role.speaker(from),
+        to: _role.speaker(to),
+        reason: reason,
+      ),
+    );
     _activeAgent = to;
     if (_limitNotice?.agent == from) _limitNotice = null;
     notifyListeners();
@@ -72,15 +95,17 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Adds one event from [agent]'s run to the chat.
+  /// Adds one event from [agent]'s run to the chat, as the character that
+  /// tool plays in the current role.
   void applyEvent(AgentTool agent, AgentEvent event) {
+    final speaker = _role.speaker(agent);
     switch (event) {
       case SessionStarted():
         _isRunning = true;
       case AssistantText(:final text):
-        _items.add(AgentReply(agent: agent, text: text));
+        _items.add(AgentReply(speaker: speaker, text: text));
       case ToolUse():
-        _currentStepGroup(agent).steps.add(AgentStep(event));
+        _currentStepGroup(speaker).steps.add(AgentStep(event));
       case ToolResult():
         _findStep(event.toolUseId)?.result = event;
       case RateLimitStatus():
@@ -91,16 +116,20 @@ class ChatController extends ChangeNotifier {
         }
       case RunFinished():
         _isRunning = false;
-        _items.add(_summary(agent, event));
+        _items.add(_summary(speaker, event));
     }
     notifyListeners();
   }
 
   /// Tool calls that follow each other go into one group.
-  StepGroup _currentStepGroup(AgentTool agent) {
+  StepGroup _currentStepGroup(Speaker speaker) {
     final last = _items.isEmpty ? null : _items.last;
-    if (last is StepGroup && last.agent == agent) return last;
-    final group = StepGroup(agent: agent);
+    if (last is StepGroup &&
+        last.agent == speaker.tool &&
+        last.speaker.role == speaker.role) {
+      return last;
+    }
+    final group = StepGroup(speaker: speaker);
     _items.add(group);
     return group;
   }
@@ -115,12 +144,11 @@ class ChatController extends ChangeNotifier {
     return null;
   }
 
-  RunSummary _summary(AgentTool agent, RunFinished event) {
+  RunSummary _summary(Speaker speaker, RunFinished event) {
     final last = _items.isEmpty ? null : _items.last;
     final alreadyShown = last is AgentReply && last.text == event.text;
     return RunSummary(
-      agent: agent,
-      role: role,
+      speaker: speaker,
       isError: event.isError,
       usage: event.usage,
       status: event.isError ? null : parseStatusLine(event.text),

@@ -4,6 +4,7 @@ import '../../agents/status_line.dart';
 import '../../theme/app_theme.dart';
 import '../chat_item.dart';
 import '../step_labels.dart';
+import 'speaker_avatar.dart';
 
 /// Bernard's prompt: a soft bubble on the right.
 class UserPromptBubble extends StatelessWidget {
@@ -34,38 +35,37 @@ class UserPromptBubble extends StatelessWidget {
   }
 }
 
-/// A small "Codex · Developer" label above a tool's first reply.
+/// The character above a reply: avatar, name, and "Developer · Codex".
 class AgentLabel extends StatelessWidget {
-  const AgentLabel({required this.agent, required this.role, super.key});
+  const AgentLabel(this.speaker, {super.key});
 
-  final AgentTool agent;
-  final String role;
+  final Speaker speaker;
 
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
+    final isCharacter = speaker.name != speaker.tool.label;
     return Row(
       children: [
-        Icon(
-          agent == AgentTool.codex ? Icons.auto_awesome : Icons.auto_fix_high,
-          size: 15,
-          color: quest.accent,
-        ),
-        const SizedBox(width: 6),
+        SpeakerAvatar(speaker, size: 30),
+        const SizedBox(width: 10),
         Text(
-          '${agent.label} · $role',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: quest.muted,
-          ),
+          speaker.name,
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          isCharacter
+              ? '${speaker.role} · ${speaker.tool.label}'
+              : speaker.role,
+          style: TextStyle(fontSize: 12.5, color: quest.muted),
         ),
       ],
     );
   }
 }
 
-/// "── Quest passed from Codex to Claude ──".
+/// "── Quest passed from Codey to Clyde ──".
 class HandoverDivider extends StatelessWidget {
   const HandoverDivider(this.note, {super.key});
 
@@ -84,14 +84,24 @@ class HandoverDivider extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Column(
               children: [
-                Text(
-                  'Quest passed from ${note.from.label} to ${note.to.label}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: quest.accent,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SpeakerAvatar(note.from, size: 20),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Quest passed from ${note.from.name} to ${note.to.name}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: quest.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SpeakerAvatar(note.to, size: 20),
+                  ],
                 ),
+                const SizedBox(height: 2),
                 Text(
                   note.reason,
                   style: TextStyle(fontSize: 12, color: quest.muted),
@@ -182,7 +192,7 @@ class RunSummaryLine extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Text(
-              '${summary.agent.label} · ${summary.role} · '
+              '${summary.speaker.name} · ${summary.speaker.role} · '
               '${formatTokens(summary.usage.total)}',
               style: muted,
             ),

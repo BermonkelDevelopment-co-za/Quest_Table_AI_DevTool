@@ -9,10 +9,12 @@ import 'package:quest_table/roles/role_config.dart';
 import '../support/fake_process.dart';
 
 void main() {
-  final role = RoleConfig.parse(
+  RoleConfig load(String file) => RoleConfig.parse(
     common: File('config/roles/_common.yaml').readAsStringSync(),
-    role: File('config/roles/developer.yaml').readAsStringSync(),
+    role: File('config/roles/$file').readAsStringSync(),
   );
+  final role = load('developer.yaml');
+  final legal = load('legal.yaml');
 
   /// Answers like the real tools did in the captured runs:
   /// Claude says "hi", `/usage` reports 20%, Codex is out of usage.
@@ -28,8 +30,8 @@ void main() {
   (QuestSession, FakeStarter) newSession({FakeLocator? locator}) {
     final starter = FakeStarter(realisticTools);
     final session = QuestSession(
-      chat: ChatController(role: role.name),
-      role: role,
+      chat: ChatController(role: role),
+      roles: [role, legal],
       locator: locator ?? FakeLocator(),
       starter: starter.start,
     );
@@ -135,5 +137,102 @@ void main() {
       contains("Couldn't find Codex"),
     );
     expect(starter.started.where((p) => p.executable == 'codex.exe'), isEmpty);
+  });
+
+  group('characters', () {
+    test('the role files give each tool its character', () {
+      expect(role.speaker(AgentTool.codex).name, 'Codey');
+      expect(role.speaker(AgentTool.claude).name, 'Clyde');
+      expect(legal.speaker(AgentTool.claude).name, 'CLuhan');
+      expect(
+        legal.speaker(AgentTool.claude).avatar,
+        'assets/avatars/cluhan.webp',
+      );
+      // No character: the tool's own name.
+      expect(RoleConfig.basic.speaker(AgentTool.codex).name, 'Codex');
+    });
+
+    test('replies and handovers carry the characters', () async {
+      final (session, _) = newSession();
+      session.openProject(r'C:lutterapps\demo');
+      await session.send('Add a settings screen');
+      await session.handOver();
+      await settle();
+
+      final handover = session.chat.items.whereType<HandoverNote>().single;
+      expect(handover.from.name, 'Codey');
+      expect(handover.to.name, 'Clyde');
+      expect(handover.reason, 'Codey ran out of usage');
+      final reply = session.chat.items.whereType<AgentReply>().last;
+      expect(reply.speaker.name, 'Clyde');
+      expect(reply.speaker.role, 'Developer');
+    });
+
+    test(
+      'switching to CLuhan uses the Legal Advisor role with Claude only',
+      () async {
+        final (session, starter) = newSession();
+        session
+          ..openProject(r'C:lutterapps\demo')
+          ..selectRole(legal);
+
+        expect(session.role.name, 'Legal Advisor');
+        expect(session.chat.activeAgent, AgentTool.claude);
+        expect(
+          (session.chat.items.last as SystemNote).text,
+          'Now talking to CLuhan · Legal Advisor',
+        );
+
+        // Codex doesn't play this role, so it can't be picked.
+        session.chat.selectAgent(AgentTool.codex);
+        expect(session.chat.activeAgent, AgentTool.claude);
+
+        await session.send('Check our licences');
+        await settle();
+        final quest = starter.started.lastWhere(
+          (p) => !p.arguments.contains('/usage'),
+        );
+        final system = quest
+            .arguments[quest.arguments.indexOf('--append-system-prompt') + 1];
+        expect(system, contains('## Your role: Legal Advisor'));
+        expect(
+          session.chat.items.whereType<AgentReply>().last.speaker.name,
+          'CLuhan',
+        );
+      },
+    );
+
+    test('CLuhan has no backup to hand over to', () async {
+      final (session, starter) = newSession();
+      session
+        ..openProject(r'C:lutterapps\demo')
+        ..selectRole(legal);
+      expect(session.canHandOver(AgentTool.claude), isFalse);
+
+      final before = starter.started.length;
+      await session.handOver();
+      expect(starter.started.length, before);
+      expect(
+        (session.chat.items.last as SystemNote).text,
+        contains('no backup'),
+      );
+    });
+
+    test('each role keeps its own Claude session', () async {
+      final (session, starter) = newSession();
+      session
+        ..openProject(r'C:lutterapps\demo')
+        ..chat.selectAgent(AgentTool.claude);
+      await session.send('As Clyde');
+      session.selectRole(legal);
+      await session.send('As CLuhan');
+      await settle();
+
+      final quests = starter.started
+          .where((p) => !p.arguments.contains('/usage'))
+          .toList();
+      expect(quests, hasLength(2));
+      expect(quests.last.arguments, isNot(contains('--resume')));
+    });
   });
 }
