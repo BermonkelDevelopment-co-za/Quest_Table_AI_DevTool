@@ -50,7 +50,8 @@ void main() {
         resumeSessionId: 's1',
       ).arguments;
 
-      expect(args.take(2), ['-p', 'Fix "the" bug & test']);
+      expect(args.first, '-p');
+      expect(args[1], 'Fix "the" bug & test\n\n${AgentCommand.statusReminder}');
       expect(args, containsAllInOrder(['--output-format', 'stream-json']));
       expect(args, containsAllInOrder(['--permission-mode', 'acceptEdits']));
       expect(args, containsAllInOrder(['--resume', 's1']));
@@ -77,7 +78,12 @@ void main() {
         containsAllInOrder(['-c', 'model_reasoning_effort="medium"']),
       );
       expect(args.last, startsWith('You are one role'));
-      expect(args.last, endsWith('---\n\nAdd a settings screen'));
+      expect(
+        args.last,
+        endsWith(
+          '---\n\nAdd a settings screen\n\n${AgentCommand.statusReminder}',
+        ),
+      );
     });
 
     test('Codex: resumed run passes the session id and the bare prompt', () {
@@ -89,7 +95,9 @@ void main() {
       ).arguments;
 
       expect(args.take(2), ['exec', 'resume']);
-      expect(args.sublist(args.length - 2), ['t1', 'Now add tests']);
+      expect(args[args.length - 2], 't1');
+      expect(args.last, startsWith('Now add tests'));
+      expect(args.last, endsWith(AgentCommand.statusReminder));
     });
 
     test('a prompt starting with - is not read as an option', () {
@@ -98,7 +106,7 @@ void main() {
         prompt: '--help me',
         role: role,
       ).arguments;
-      expect(args[1], ' --help me');
+      expect(args[1], startsWith(' --help me'));
     });
   });
 

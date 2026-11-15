@@ -71,7 +71,8 @@ void main() {
     );
     expect(quest.executable, 'claude.exe');
     expect(quest.workingDirectory, r'C:\flutterapps\demo');
-    expect(quest.arguments[1], 'Say hi');
+    expect(quest.arguments[1], startsWith('Say hi'));
+    expect(quest.arguments[1], endsWith('STATUS: BLOCKED.'));
     expect(session.isBusy, isFalse);
     expect(session.chat.items.whereType<AgentReply>().single.text, 'hi');
     expect(session.chat.items.last, isA<RunSummary>());

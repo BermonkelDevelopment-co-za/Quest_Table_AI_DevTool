@@ -102,9 +102,18 @@ class AgentCommand {
     ]);
   }
 
-  /// A prompt starting with "-" would be read as an option.
-  static String _safePrompt(String prompt) =>
-      prompt.startsWith('-') ? ' $prompt' : prompt;
+  /// Repeated at the end of every quest prompt: agents skip the STATUS rule
+  /// when it only appears in the role instructions (seen with Claude).
+  static const statusReminder =
+      'End your reply with exactly one STATUS line as the very last line: '
+      'STATUS: DONE, STATUS: NEEDS_FIX or STATUS: BLOCKED.';
+
+  /// Adds the [statusReminder]. A prompt starting with "-" gets a leading
+  /// space so it isn't read as an option.
+  static String _safePrompt(String prompt) {
+    final withReminder = '$prompt\n\n$statusReminder';
+    return withReminder.startsWith('-') ? ' $withReminder' : withReminder;
+  }
 }
 
 /// One running agent process, turned into a stream of [AgentEvent]s.
