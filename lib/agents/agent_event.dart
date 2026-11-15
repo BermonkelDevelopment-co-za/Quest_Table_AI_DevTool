@@ -60,6 +60,14 @@ class RateLimitStatus extends AgentEvent {
   bool get isLimited => !status.startsWith('allowed');
 }
 
+/// How much of the context window the latest model call used (Claude:
+/// input plus cached tokens of its newest message).
+class ContextSnapshot extends AgentEvent {
+  const ContextSnapshot(this.tokens);
+
+  final int tokens;
+}
+
 /// The run ended. Check [isError]: a failed Claude run can still report
 /// `subtype: "success"`.
 class RunFinished extends AgentEvent {
@@ -69,6 +77,7 @@ class RunFinished extends AgentEvent {
     required this.usage,
     this.costUsd,
     this.sessionId,
+    this.contextWindow,
   });
 
   final bool isError;
@@ -80,6 +89,9 @@ class RunFinished extends AgentEvent {
   /// The tool's own cost estimate for the run (Claude only).
   final double? costUsd;
   final String? sessionId;
+
+  /// The model's context window in tokens (Claude only).
+  final int? contextWindow;
 }
 
 /// Token counts for a run.

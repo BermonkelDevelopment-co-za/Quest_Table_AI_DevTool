@@ -27,6 +27,8 @@ void main() {
         : FakeProcess.fixture('codex_usage_limit.jsonl', exitCode: 1);
   }
 
+  final opened = <String>[];
+
   (QuestSession, FakeStarter) newSession({FakeLocator? locator}) {
     final starter = FakeStarter(realisticTools);
     final session = QuestSession(
@@ -34,6 +36,8 @@ void main() {
       roles: [role, legal],
       locator: locator ?? FakeLocator(),
       starter: starter.start,
+      branchReader: (dir) async => 'main',
+      fileOpener: (path) async => opened.add(path),
     );
     return (session, starter);
   }
@@ -233,6 +237,63 @@ void main() {
           .toList();
       expect(quests, hasLength(2));
       expect(quests.last.arguments, isNot(contains('--resume')));
+    });
+  });
+
+  group('insights', () {
+    test('opening a project reads the branch and the usage reset', () async {
+      final (session, _) = newSession();
+      session.openProject(r'C:\flutterapps\demo');
+      await settle();
+
+      expect(session.branch, 'main');
+      expect(
+        session.chat.usageResets(AgentTool.claude),
+        'Nov 16, 1:39am (Africa/Johannesburg)',
+      );
+    });
+
+    test('a Claude run fills in context and runs', () async {
+      final (session, _) = newSession();
+      session
+        ..openProject(r'C:\flutterapps\demo')
+        ..chat.selectAgent(AgentTool.claude);
+      await session.send('Say hi');
+      await settle();
+
+      final stats = session.chat.stats(AgentTool.claude);
+      expect(stats.runs, 1);
+      expect(stats.contextPercent, closeTo(3.18, 0.01));
+    });
+
+    test('outputs open from the project folder', () async {
+      final (session, _) = newSession();
+      session.openProject(r'C:\flutterapps\demo');
+      opened.clear();
+      await session.openOutput('lib/main.dart');
+      await session.openOutput(r'D:\other\notes.md');
+      expect(opened, [
+        r'C:\flutterapps\demo\lib\main.dart',
+        r'D:\other\notes.md',
+      ]);
+    });
+
+    test('paths show relative to the project when inside it', () {
+      expect(
+        displayOutputPath(
+          r'C:\flutterapps\demo\lib\a.dart',
+          projectDir: r'C:\flutterapps\demo',
+        ),
+        'lib/a.dart',
+      );
+      expect(
+        displayOutputPath('lib/b.dart', projectDir: r'C:\flutterapps\demo'),
+        'lib/b.dart',
+      );
+      expect(
+        displayOutputPath(r'D:\x.md', projectDir: r'C:\flutterapps\demo'),
+        r'D:\x.md',
+      );
     });
   });
 }

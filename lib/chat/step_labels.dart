@@ -69,6 +69,23 @@ String _changedPaths(Object? changes) {
   return paths.isEmpty ? 'files' : paths.join(', ');
 }
 
+/// The files a step created or changed, as the tool named them.
+List<String> editedPaths(AgentStep step) {
+  final input = step.use.input;
+  return switch (step.use.name) {
+    'Edit' ||
+    'MultiEdit' ||
+    'Write' => [if (input['file_path'] case final String path) path],
+    'NotebookEdit' => [if (input['notebook_path'] case final String path) path],
+    'file_change' => [
+      if (input['changes'] case final List changes)
+        for (final change in changes)
+          if (change case {'path': final String path}) path,
+    ],
+    _ => const [],
+  };
+}
+
 /// Lines added and removed by the edits in [steps], from what the tool calls
 /// themselves contain (Claude's Edit/Write). Codex file changes carry no line
 /// counts, so they add nothing here.

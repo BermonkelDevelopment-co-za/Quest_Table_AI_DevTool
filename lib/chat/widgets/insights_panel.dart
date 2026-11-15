@@ -1,0 +1,426 @@
+import 'package:flutter/material.dart';
+
+import '../../agents/status_line.dart';
+import '../../theme/app_theme.dart';
+import '../agent_stats.dart';
+import '../chat_item.dart';
+import '../quest_session.dart';
+import 'speaker_avatar.dart';
+
+/// The panel that slides in from the right: the environment, then for each
+/// agent its usage, context, tokens, runs and the files it changed.
+class InsightsPanel extends StatelessWidget {
+  const InsightsPanel({required this.session, required this.open, super.key});
+
+  final QuestSession session;
+  final bool open;
+
+  static const width = 300.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    // The content keeps its full width while the panel slides, so nothing
+    // reflows mid-animation; the clip hides what's outside.
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: open ? width : 0,
+      decoration: BoxDecoration(
+        color: quest.surface,
+        border: Border(left: BorderSide(color: quest.border)),
+      ),
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          minWidth: width,
+          maxWidth: width,
+          // Only built while open, so a closed panel costs nothing.
+          child: open ? _content(context) : const SizedBox(),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final chat = session.chat;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+      children: [
+        const _SectionTitle('Environment'),
+        const _Row(icon: Icons.laptop_windows_outlined, text: 'This computer'),
+        _Row(
+          icon: Icons.folder_outlined,
+          text: session.projectName ?? 'No project open',
+          detail: _parentFolder(session.projectDir),
+        ),
+        _Row(
+          icon: Icons.account_tree_outlined,
+          text:
+              session.branch ??
+              (session.projectDir == null ? '–' : 'No git branch'),
+        ),
+        for (final tool in AgentTool.values) ...[
+          const _Divider(),
+          _AgentSection(
+            speaker: chat.role.speaker(tool),
+            stats: chat.stats(tool),
+            usagePercent: chat.usagePercent(tool),
+            usageResets: chat.usageResets(tool),
+            projectDir: session.projectDir,
+            onOpen: session.openOutput,
+          ),
+        ],
+      ],
+    );
+  }
+
+  static String? _parentFolder(String? dir) {
+    if (dir == null) return null;
+    final cut = dir.replaceAll('/', '\\').lastIndexOf('\\');
+    return cut > 0 ? dir.substring(0, cut) : null;
+  }
+}
+
+class _AgentSection extends StatelessWidget {
+  const _AgentSection({
+    required this.speaker,
+    required this.stats,
+    required this.usagePercent,
+    required this.usageResets,
+    required this.projectDir,
+    required this.onOpen,
+  });
+
+  final Speaker speaker;
+  final AgentStats stats;
+  final double? usagePercent;
+  final String? usageResets;
+  final String? projectDir;
+  final ValueChanged<String> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    final muted = TextStyle(fontSize: 12.5, color: quest.muted);
+    final context0 = stats.contextPercent;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            SpeakerAvatar(speaker, size: 26),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                speaker.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                speaker.tool.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: muted,
+              ),
+            ),
+            if (stats.runs > 0) _StatusChip(stats),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Meter(
+          label: 'Usage',
+          percent: usagePercent,
+          detail: usageResets == null ? null : 'resets $usageResets',
+          unknownHint: speaker.tool == AgentTool.codex
+              ? 'Shown when Codex reports a limit'
+              : 'Open a project to check',
+        ),
+        const SizedBox(height: 10),
+        _Meter(
+          label: 'Context',
+          percent: context0,
+          detail: stats.contextTokens == null || stats.contextWindow == null
+              ? null
+              : '${formatCount(stats.contextTokens!)} of '
+                    '${formatCount(stats.contextWindow!)}',
+          unknownHint: speaker.tool == AgentTool.codex
+              ? "Codex doesn't report its context size"
+              : 'Shown after the first run',
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: _Figure('Tokens', formatCount(stats.totalTokens))),
+            Expanded(child: _Figure('Runs', '${stats.runs}')),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Outputs',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: quest.muted,
+          ),
+        ),
+        const SizedBox(height: 4),
+        if (stats.outputs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text('No files changed yet', style: muted),
+          )
+        else
+          for (final path in stats.outputs.toList().reversed)
+            _OutputRow(
+              label: displayOutputPath(path, projectDir: projectDir),
+              onTap: () => onOpen(path),
+            ),
+      ],
+    );
+  }
+}
+
+/// "Usage 38% ▰▰▱▱ resets Nov 16, 1:39am", or "Unknown" with a hint.
+class _Meter extends StatelessWidget {
+  const _Meter({
+    required this.label,
+    required this.percent,
+    required this.unknownHint,
+    this.detail,
+  });
+
+  final String label;
+  final double? percent;
+  final String unknownHint;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    final value = percent;
+    final color = value == null
+        ? quest.muted
+        : value >= 90
+        ? quest.removed
+        : value >= 70
+        ? quest.warning
+        : quest.accent;
+    final shown = value == null
+        ? 'Unknown'
+        : value > 0 && value < 1
+        ? '<1%'
+        : '${value.round()}%';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(label, style: const TextStyle(fontSize: 13)),
+            const Spacer(),
+            Text(
+              shown,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: (value ?? 0) / 100,
+            minHeight: 5,
+            color: color,
+            backgroundColor: quest.border,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value == null ? unknownHint : detail ?? '',
+          style: TextStyle(fontSize: 11.5, color: quest.muted),
+        ),
+      ],
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  const _Figure(this.label, this.value);
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(label, style: TextStyle(fontSize: 12, color: context.quest.muted)),
+      Text(
+        value,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+    ],
+  );
+}
+
+class _StatusChip extends StatelessWidget {
+  const _StatusChip(this.stats);
+
+  final AgentStats stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    final (String label, Color color) = stats.lastFailed == true
+        ? ('Failed', quest.removed)
+        : switch (stats.lastStatus) {
+            RoleStatus.done => ('Done', quest.added),
+            RoleStatus.needsFix => ('Needs fix', quest.warning),
+            RoleStatus.blocked => ('Blocked', quest.removed),
+            null => ('No status', quest.muted),
+          };
+    return Tooltip(
+      message: 'Last run',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: color,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OutputRow extends StatelessWidget {
+  const _OutputRow({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return InkWell(
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: Tooltip(
+        message: 'Open $label',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            children: [
+              Icon(Icons.description_outlined, size: 16, color: quest.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Text(
+      text,
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+    ),
+  );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.text, this.detail});
+
+  final IconData icon;
+  final String text;
+  final String? detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: quest.muted),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text.rich(
+              TextSpan(
+                text: text,
+                children: [
+                  if (detail != null)
+                    TextSpan(
+                      text: ' · $detail',
+                      style: TextStyle(color: quest.muted),
+                    ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Divider extends StatelessWidget {
+  const _Divider();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Divider(height: 1, color: context.quest.border),
+  );
+}
+
+/// "950", "31.8k", "1M", "1.5M".
+String formatCount(int n) {
+  String trim(double value) {
+    final text = value.toStringAsFixed(1);
+    return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+  }
+
+  if (n < 1000) return '$n';
+  if (n < 1000000) return '${trim(n / 1000)}k';
+  return '${trim(n / 1000000)}M';
+}

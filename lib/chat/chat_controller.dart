@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../agents/agent_event.dart';
 import '../agents/status_line.dart';
 import '../roles/role_config.dart';
+import 'agent_stats.dart';
 import 'chat_item.dart';
+import 'step_labels.dart';
 
 /// Holds the chat for one project and turns agent events into chat items.
 /// Both tools feed the same chat, so a handover continues in the same window.
@@ -36,12 +38,27 @@ class ChatController extends ChangeNotifier {
   LimitNotice? get limitNotice => _limitNotice;
 
   final Map<AgentTool, double?> _usagePercent = {};
+  final Map<AgentTool, String?> _usageResets = {};
+  final Map<AgentTool, AgentStats> _stats = {};
 
   /// The latest known usage for [tool], or null when unknown.
   double? usagePercent(AgentTool tool) => _usagePercent[tool];
 
-  void setUsagePercent(AgentTool tool, double? percent) {
+  /// When [tool]'s usage window resets, as text, or null when unknown.
+  String? usageResets(AgentTool tool) => _usageResets[tool];
+
+  void setUsagePercent(AgentTool tool, double? percent, {String? resets}) {
     _usagePercent[tool] = percent;
+    if (resets != null) _usageResets[tool] = resets;
+    notifyListeners();
+  }
+
+  /// What [tool] did in this chat: runs, tokens, context, outputs.
+  AgentStats stats(AgentTool tool) => _stats.putIfAbsent(tool, AgentStats.new);
+
+  /// Forgets the stats, e.g. when another project is opened.
+  void resetStats() {
+    _stats.clear();
     notifyListeners();
   }
 
@@ -99,24 +116,47 @@ class ChatController extends ChangeNotifier {
   /// tool plays in the current role.
   void applyEvent(AgentTool agent, AgentEvent event) {
     final speaker = _role.speaker(agent);
+    final stats = this.stats(agent);
     switch (event) {
       case SessionStarted():
         _isRunning = true;
+        stats.sessionId = event.sessionId;
+        if (event.model != null) stats.model = event.model;
       case AssistantText(:final text):
         _items.add(AgentReply(speaker: speaker, text: text));
       case ToolUse():
-        _currentStepGroup(speaker).steps.add(AgentStep(event));
+        final step = AgentStep(event);
+        _currentStepGroup(speaker).steps.add(step);
+        for (final path in editedPaths(step)) {
+          stats.outputs
+            ..remove(path)
+            ..add(path);
+        }
       case ToolResult():
         _findStep(event.toolUseId)?.result = event;
+      case ContextSnapshot(:final tokens):
+        stats.contextTokens = tokens;
       case RateLimitStatus():
         if (event.isLimited) {
           _limitNotice = LimitNotice(agent: agent, resetsAt: event.resetsAt);
+          if (event.resetsAt case final resets?) {
+            _usageResets[agent] = formatResetTime(resets);
+          }
         } else if (_limitNotice?.agent == agent) {
           _limitNotice = null;
         }
       case RunFinished():
         _isRunning = false;
-        _items.add(_summary(speaker, event));
+        final summary = _summary(speaker, event);
+        _items.add(summary);
+        stats
+          ..runs += 1
+          ..totalTokens += event.usage.total
+          ..lastFailed = event.isError
+          ..lastStatus = summary.status;
+        if (event.contextWindow != null) {
+          stats.contextWindow = event.contextWindow;
+        }
     }
     notifyListeners();
   }

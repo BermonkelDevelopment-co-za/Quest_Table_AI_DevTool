@@ -47,6 +47,16 @@ class ClaudeStreamParser {
 
   List<AgentEvent> _assistant(Map<String, dynamic> json) {
     final events = <AgentEvent>[];
+    final message = json['message'];
+    if (message is Map<String, dynamic> &&
+        message['usage'] is Map<String, dynamic>) {
+      final context = _usage(message['usage'] as Map<String, dynamic>);
+      final tokens =
+          context.inputTokens +
+          context.cacheReadTokens +
+          context.cacheWriteTokens;
+      if (tokens > 0) events.add(ContextSnapshot(tokens));
+    }
     for (final block in _contentBlocks(json)) {
       switch (block['type']) {
         case 'text':
@@ -101,12 +111,26 @@ class ClaudeStreamParser {
     final usage = json['usage'];
     final cost = json['total_cost_usd'];
     return RunFinished(
+      contextWindow: _contextWindow(json['modelUsage']),
       isError: json['is_error'] == true,
       text: _string(json['result']) ?? '',
       usage: usage is Map<String, dynamic> ? _usage(usage) : TokenUsage.zero,
       costUsd: cost is num ? cost.toDouble() : null,
       sessionId: _string(json['session_id']),
     );
+  }
+
+  /// The largest context window among the models the run used.
+  int? _contextWindow(Object? modelUsage) {
+    if (modelUsage is! Map) return null;
+    int? window;
+    for (final model in modelUsage.values) {
+      if (model is Map && model['contextWindow'] is num) {
+        final size = (model['contextWindow'] as num).toInt();
+        if (window == null || size > window) window = size;
+      }
+    }
+    return window;
   }
 
   TokenUsage _usage(Map<String, dynamic> json) => TokenUsage(

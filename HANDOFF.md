@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 00:08
+Last updated by: Claude Code — 2026-11-16 00:20
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -25,6 +25,12 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   Codex usage). Loads only when first opened, stays loaded while switching (IndexedStack), login kept in
   `%LOCALAPPDATA%\QuestTable\WebView2`, popups (Google/Apple sign-in) open in the same tab. Header now shrinks
   to fit. 65 tests pass, Windows build works. Not yet opened in the real Windows app.
+- **Insights panel** (`lib/chat/widgets/insights_panel.dart`): toggle at the top right, slides in from the
+  right (Quests tab only). Environment (this computer, project folder, git branch), then per agent: usage %
+  with reset time, context % (Claude only: newest message's input + cache tokens vs `modelUsage.contextWindow`),
+  tokens, runs, last status, and output files (click opens with the default Windows app). 75 tests pass,
+  checked in the web preview, Windows build works. Codex context shows "Unknown": its `exec --json` output has no
+  context size.
 - Verified earlier: 58 tests pass, analyzer clean; `flutter build windows` succeeds; one **real** Claude quest
   (`QT_REAL=1 flutter test test/real`) created `hello.txt` with the Write tool, ended `STATUS: DONE`
   (66k tokens), and the usage pill updated.

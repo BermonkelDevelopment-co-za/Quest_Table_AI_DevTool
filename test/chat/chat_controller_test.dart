@@ -176,4 +176,82 @@ void main() {
       expect(formatResetTime(DateTime(2026, 11, 16, 0, 26)), 'Nov 16, 00:26');
     });
   });
+
+  group('agent stats', () {
+    test('track runs, tokens, context and outputs per tool', () {
+      final chat = ChatController()
+        ..applyEvent(claude, const SessionStarted(sessionId: 's', model: 'm'))
+        ..applyEvent(
+          claude,
+          const ToolUse(id: 'a', name: 'Edit', input: {'file_path': 'a.dart'}),
+        )
+        ..applyEvent(
+          claude,
+          const ToolUse(id: 'b', name: 'Write', input: {'file_path': 'b.dart'}),
+        )
+        ..applyEvent(
+          claude,
+          const ToolUse(id: 'c', name: 'Edit', input: {'file_path': 'a.dart'}),
+        )
+        ..applyEvent(claude, const ContextSnapshot(250000))
+        ..applyEvent(
+          claude,
+          const RunFinished(
+            isError: false,
+            text: 'STATUS: DONE',
+            usage: TokenUsage(inputTokens: 100, outputTokens: 20),
+            contextWindow: 1000000,
+          ),
+        );
+
+      final stats = chat.stats(claude);
+      expect(stats.sessionId, 's');
+      expect(stats.model, 'm');
+      expect(stats.runs, 1);
+      expect(stats.totalTokens, 120);
+      expect(stats.contextPercent, 25);
+      expect(stats.lastStatus, RoleStatus.done);
+      // Each file once, the most recently touched last.
+      expect(stats.outputs.toList(), ['b.dart', 'a.dart']);
+      // The other tool is untouched.
+      expect(chat.stats(codex).runs, 0);
+      expect(chat.stats(codex).contextPercent, isNull);
+    });
+
+    test('Codex file changes count as outputs', () {
+      final chat = ChatController()
+        ..applyEvent(
+          codex,
+          const ToolUse(
+            id: 'x',
+            name: 'file_change',
+            input: {
+              'changes': [
+                {'path': 'lib/x.dart', 'kind': 'add'},
+              ],
+            },
+          ),
+        );
+      expect(chat.stats(codex).outputs, {'lib/x.dart'});
+    });
+
+    test('a usage limit records its reset time', () {
+      final chat = ChatController()
+        ..applyEvent(
+          codex,
+          RateLimitStatus(
+            status: 'rejected',
+            resetsAt: DateTime(2026, 11, 16, 0, 26),
+          ),
+        );
+      expect(chat.usageResets(codex), 'Nov 16, 00:26');
+    });
+
+    test('resetStats starts over', () {
+      final chat = ChatController()
+        ..applyEvent(claude, const ContextSnapshot(10))
+        ..resetStats();
+      expect(chat.stats(claude).contextTokens, isNull);
+    });
+  });
 }

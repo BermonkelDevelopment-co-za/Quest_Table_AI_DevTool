@@ -11,7 +11,8 @@ Current state: the chat screen runs real Claude and Codex quests in a chosen pro
 their output, refreshes Claude usage, and supports stop and a manual handover from the limit card.
 Two roles with characters: Developer (Codey on Codex, Clyde on Claude) and Legal Advisor (CLuhan on
 Claude), picked in the input box. A ChatGPT tab shows chatgpt.com in WebView2 (Bernard's own ChatGPT
-plan, no Codex usage, no API). Not built yet: automatic handover, `done_when` checks, retries,
+plan, no Codex usage, no API). An Insights panel slides in from the right with the environment and, per
+agent, usage, context, tokens, runs, last status and output files. Not built yet: automatic handover, `done_when` checks, retries,
 committing, the Legal Advisor's triggers.
 
 ## Stack
@@ -62,7 +63,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
     one run at a time; tool sessions are kept per role
   - `chat_controller.dart`, `chat_item.dart`: chat state built from events; each item stores its `Speaker`
     (character, role, avatar) so the chat stays right after a role switch
-  - `chat_screen.dart`, `widgets/`, `step_labels.dart`: the UI
+  - `agent_stats.dart`: per-tool stats for the Insights panel (runs, tokens, context, outputs, last status)
+  - `chat_screen.dart`, `widgets/` (incl. `insights_panel.dart`), `step_labels.dart`: the UI
   - `demo_conversation.dart`: sample quest for the preview and tests
 - `lib/chatgpt/chatgpt_tab.dart`: the ChatGPT tab (WebView2). Loads only when first opened; login is kept in
   `%LOCALAPPDATA%\QuestTable\WebView2`. The app can't read or send its messages.

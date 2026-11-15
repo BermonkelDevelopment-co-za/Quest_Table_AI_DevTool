@@ -8,6 +8,7 @@ import 'chat_item.dart';
 import 'quest_session.dart';
 import 'widgets/chat_entries.dart';
 import 'widgets/composer.dart';
+import 'widgets/insights_panel.dart';
 import 'widgets/limit_card.dart';
 import 'widgets/message_markdown.dart';
 import 'widgets/step_group_tile.dart';
@@ -30,6 +31,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// The ChatGPT tab is only built once opened, so it uses no data before.
   bool _chatGptOpened = false;
+
+  bool _insightsOpen = false;
 
   QuestSession get _session => widget.session;
   ChatController get _chat => widget.session.chat;
@@ -80,6 +83,9 @@ class _ChatScreenState extends State<ChatScreen> {
               onPickProject: _pickProject,
               tab: _tab,
               onTabChanged: _selectTab,
+              insightsOpen: _insightsOpen,
+              onToggleInsights: () =>
+                  setState(() => _insightsOpen = !_insightsOpen),
             ),
             Expanded(
               // A stack keeps the ChatGPT page alive while you're in Quests,
@@ -87,7 +93,12 @@ class _ChatScreenState extends State<ChatScreen> {
               child: IndexedStack(
                 index: _tab.index,
                 children: [
-                  _questView(context, notice, hasProject),
+                  Row(
+                    children: [
+                      Expanded(child: _questView(context, notice, hasProject)),
+                      InsightsPanel(session: _session, open: _insightsOpen),
+                    ],
+                  ),
                   _chatGptOpened ? const ChatGptTab() : const SizedBox(),
                 ],
               ),
@@ -254,6 +265,8 @@ class _Header extends StatelessWidget {
     required this.onPickProject,
     required this.tab,
     required this.onTabChanged,
+    required this.insightsOpen,
+    required this.onToggleInsights,
   });
 
   final String projectName;
@@ -261,6 +274,8 @@ class _Header extends StatelessWidget {
   final VoidCallback onPickProject;
   final _Tab tab;
   final ValueChanged<_Tab> onTabChanged;
+  final bool insightsOpen;
+  final VoidCallback onToggleInsights;
 
   @override
   Widget build(BuildContext context) {
@@ -370,6 +385,18 @@ class _Header extends StatelessWidget {
                     const SizedBox(width: 8),
                     _UsagePill(tool: tool, percent: chat.usagePercent(tool)),
                   ],
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: insightsOpen ? 'Hide insights' : 'Show insights',
+                    isSelected: insightsOpen,
+                    onPressed: tab == _Tab.quests ? onToggleInsights : null,
+                    icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+                    selectedIcon: Icon(
+                      Icons.view_sidebar,
+                      size: 20,
+                      color: quest.accent,
+                    ),
+                  ),
                 ],
               ),
             ),

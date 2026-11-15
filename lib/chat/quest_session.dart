@@ -19,7 +19,11 @@ class QuestSession extends ChangeNotifier {
     List<RoleConfig>? roles,
     ToolLocator? locator,
     this.starter,
+    BranchReader? branchReader,
+    FileOpener? fileOpener,
   }) : roles = roles ?? [chat.role],
+       _readBranch = branchReader ?? _gitBranch,
+       _openFile = fileOpener ?? _openWithWindows,
        _locator = locator ?? ToolLocator();
 
   final ChatController chat;
@@ -33,6 +37,13 @@ class QuestSession extends ChangeNotifier {
 
   /// Starts processes; replaced by a fake in tests.
   final ProcessStarter? starter;
+  final BranchReader _readBranch;
+  final FileOpener _openFile;
+
+  String? _branch;
+
+  /// The project's current git branch, or null when unknown or not a repo.
+  String? get branch => chat.isPreview ? 'master' : _branch;
 
   String? _projectDir;
   String? get projectDir => _projectDir;
@@ -57,11 +68,15 @@ class QuestSession extends ChangeNotifier {
   void openProject(String dir) {
     if (isBusy) return;
     _projectDir = dir;
+    _branch = null;
     _sessionIds.clear();
     _lastQuest = null;
-    chat.addSystemNote('Working in $dir');
+    chat
+      ..resetStats()
+      ..addSystemNote('Working in $dir');
     notifyListeners();
     unawaited(refreshClaudeUsage());
+    unawaited(refreshBranch());
   }
 
   /// Switches to another role, e.g. from the Developers to CLuhan.
@@ -172,6 +187,8 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
 
     if (tool == AgentTool.claude) unawaited(refreshClaudeUsage());
+    // An agent may have switched or created a branch.
+    unawaited(refreshBranch());
   }
 
   /// Updates the Claude pill from `claude -p "/usage"` (no tokens used).
@@ -190,13 +207,34 @@ class QuestSession extends ChangeNotifier {
         if (event is RunFinished && !event.isError) {
           final session = ClaudeUsageReport.parse(event.text)?.session;
           if (session != null) {
-            chat.setUsagePercent(AgentTool.claude, session.percentUsed);
+            chat.setUsagePercent(
+              AgentTool.claude,
+              session.percentUsed,
+              resets: session.resetsText,
+            );
           }
         }
       }
     } on ProcessException {
       // Not fatal: the pill just stays as it was.
     }
+  }
+
+  Future<void> refreshBranch() async {
+    final dir = _projectDir;
+    if (dir == null || chat.isPreview) return;
+    final branch = await _readBranch(dir);
+    if (dir != _projectDir) return; // another project was opened meanwhile
+    _branch = branch;
+    notifyListeners();
+  }
+
+  /// Opens a file an agent made, with its default Windows app. Relative
+  /// paths are taken from the project folder.
+  Future<void> openOutput(String path) async {
+    final dir = _projectDir;
+    if (chat.isPreview) return;
+    await _openFile(resolveOutputPath(path, projectDir: dir));
   }
 
   Future<AgentRun> _start(AgentTool tool, AgentCommand command, String dir) {
@@ -209,6 +247,55 @@ class QuestSession extends ChangeNotifier {
             workingDirectory: dir,
             starter: starter,
           );
+  }
+}
+
+/// A Windows path for an output: absolute paths stay as they are, relative
+/// ones are joined to the project folder; forward slashes become backslashes.
+String resolveOutputPath(String path, {String? projectDir}) {
+  final isAbsolute = RegExp(r'^([A-Za-z]:)?[\\/]').hasMatch(path);
+  final full = isAbsolute || projectDir == null ? path : '$projectDir\\$path';
+  return full.replaceAll('/', '\\');
+}
+
+/// Shows an output relative to the project folder when it's inside it,
+/// e.g. `lib/main.dart` instead of the full path.
+String displayOutputPath(String path, {String? projectDir}) {
+  if (projectDir == null) return path;
+  final full = resolveOutputPath(path, projectDir: projectDir);
+  final prefix = '${projectDir.replaceAll('/', '\\')}\\';
+  return full.toLowerCase().startsWith(prefix.toLowerCase())
+      ? full.substring(prefix.length).replaceAll('\\', '/')
+      : full;
+}
+
+/// Reads a folder's current git branch.
+typedef BranchReader = Future<String?> Function(String dir);
+
+/// Opens a file with its default app.
+typedef FileOpener = Future<void> Function(String path);
+
+Future<String?> _gitBranch(String dir) async {
+  try {
+    final result = await Process.run('git', [
+      'rev-parse',
+      '--abbrev-ref',
+      'HEAD',
+    ], workingDirectory: dir);
+    final branch = '${result.stdout}'.trim();
+    return result.exitCode == 0 && branch.isNotEmpty ? branch : null;
+  } on ProcessException {
+    return null;
+  }
+}
+
+/// Explorer opens a file with whatever app Windows uses for it. It reports
+/// exit code 1 even on success, so the result is ignored.
+Future<void> _openWithWindows(String path) async {
+  try {
+    await Process.run('explorer.exe', [path]);
+  } on ProcessException {
+    // Nothing to do: the panel just doesn't open anything.
   }
 }
 

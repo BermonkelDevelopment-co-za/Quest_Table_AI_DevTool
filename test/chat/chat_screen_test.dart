@@ -182,4 +182,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(TextField), findsOneWidget);
   });
+
+  testWidgets('the insights panel slides open and closed', (tester) async {
+    await pumpApp(tester);
+    expect(find.text('Environment'), findsNothing);
+
+    await tester.tap(find.byTooltip('Show insights'));
+    await tester.pumpAndSettle();
+    expect(find.text('Environment'), findsOneWidget);
+    expect(find.text('master'), findsOneWidget);
+    // Both agents, with Claude's context from the sample run.
+    expect(find.text('Context'), findsNWidgets(2));
+    expect(find.text('31.3k of 1M'), findsOneWidget);
+    expect(find.text("Codex doesn't report its context size"), findsOneWidget);
+    expect(find.text('lib/settings/settings_screen.dart'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Hide insights'));
+    await tester.pumpAndSettle();
+    expect(find.text('Environment'), findsNothing);
+  });
 }

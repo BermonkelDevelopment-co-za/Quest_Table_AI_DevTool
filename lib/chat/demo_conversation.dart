@@ -117,9 +117,11 @@ void loadDemoConversation(ChatController chat) {
       '| `flutter test` | 25 passed |\n\n'
       'STATUS: DONE',
     ),
+    const ContextSnapshot(31300),
     const RunFinished(
       isError: false,
       text: 'STATUS: DONE',
+      contextWindow: 1000000,
       usage: TokenUsage(
         inputTokens: 3100,
         outputTokens: 900,

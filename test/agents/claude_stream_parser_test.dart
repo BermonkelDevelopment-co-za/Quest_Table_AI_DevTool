@@ -38,6 +38,11 @@ void main() {
       );
     });
 
+    test('reports the context size and window', () {
+      expect(events.whereType<ContextSnapshot>().single.tokens, 31847);
+      expect((events.last as RunFinished).contextWindow, 1000000);
+    });
+
     test('finishes with usage and cost', () {
       final finished = events.last as RunFinished;
       expect(finished.isError, isFalse);
