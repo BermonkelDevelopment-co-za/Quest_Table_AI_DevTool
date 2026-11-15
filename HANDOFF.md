@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-15 23:00
+Last updated by: Claude Code — 2026-11-15 23:15
 
 ## Working on
 Initial project setup for Quest Table (agent control room app, Windows desktop, Flutter).
@@ -10,9 +10,12 @@ Initial project setup for Quest Table (agent control room app, Windows desktop, 
 - Role design files moved into `config/roles/` (`_common.yaml`, `developer.yaml`, `legal.yaml`) and registered as assets in `pubspec.yaml`
 - `.env` added to `.gitignore`
 
-- Claude parsers with tests (15 tests pass, analyzer clean):
+- Claude parsers with tests:
   `lib/agents/agent_event.dart`, `lib/agents/claude/claude_stream_parser.dart`,
   `lib/agents/claude/claude_usage_report.dart`, `lib/agents/status_line.dart`
+- Codex parser with tests: `lib/agents/codex/codex_stream_parser.dart` (24 tests pass in total, analyzer clean).
+  Failure path verified on the real fixture; the success path (items, `turn.completed` usage) is built from the
+  event/field names in the installed binary and tested only on hand-written samples.
 
 ## In progress (exactly where I stopped: file, function, what's left)
 Nothing in progress. `lib/main.dart` is still the template counter app. No process running code yet
@@ -23,9 +26,11 @@ Nothing in progress. `lib/main.dart` is still the template counter app. No proce
 2. After the Codex limit resets (Nov 16th 2026, 12:26 AM), capture a successful
    `codex exec --json --skip-git-repo-check --ephemeral -s read-only "Reply with exactly: hi"` run into
    `test/fixtures/codex_success.jsonl`, and look for the token-count / `used_percent` events.
-3. Write `lib/agents/codex/codex_stream_parser.dart` producing the same `AgentEvent`s from the Codex fixtures
-   (map `error`/`turn.failed` to a failed `RunFinished`; the usage-limit text holds the reset time), plus tests.
-   Claude parsers are done.
+3. Run the captured `codex_success.jsonl` through `CodexStreamParser` and fix any differences from the
+   unverified sample in `test/agents/codex_stream_parser_test.dart` (item shapes, `turn.completed.usage`,
+   whether `input_tokens` includes cached tokens). Replace the sample test with the real fixture.
+   Also check whether `codex exec --json` reports `used_percent` anywhere; if not, the Codex usage bar
+   needs another source.
 4. Build the first screen: pick a project folder, choose Codex or Claude, send a prompt, stream the reply (Markdown) and show tokens/usage.
 5. Then add the Developer role with automatic Codex → Claude handover from `config/roles/developer.yaml`.
 
