@@ -1,10 +1,11 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 00:53
+Last updated by: Codex — 2026-11-16 01:02 SAST
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Codex inspection (2026-11-16): compared Claude's supplied screenshot with commit 8ce8a7e and the terminal implementation; working tree was clean. Re-ran flutter analyze (no issues) and flutter test (99 passed, 1 opt-in real CLI test skipped). No app code changed; Windows UI interaction and a fresh Windows build were not performed during this inspection.
 - Project setup: git, AGENTS.md, CLAUDE.md (`@AGENTS.md`), role files in `config/roles/` as assets, `.env` ignored.
 - Parsers: Claude stream, Claude `/usage` report, Codex stream, STATUS line (`lib/agents/`).
 - Chat screen UI (`lib/chat/`, `lib/theme/`), checked visually in a web build (light and dark).
@@ -57,6 +58,7 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
 Nothing in progress. Not yet checked by clicking through the Windows app itself (only the tests and the build).
 
 ## Next steps (numbered, specific)
+0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.
 2. After the Codex limit resets, capture a successful
