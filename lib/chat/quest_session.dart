@@ -299,9 +299,19 @@ class QuestSession extends ChangeNotifier {
   }
 
   /// Switches to another role, e.g. from the Developers to CLuhan.
-  void selectRole(RoleConfig next) {
+  void selectStaff(RoleConfig next, AgentTool tool) {
+    if (isBusy || !roles.contains(next) || !next.order.contains(tool)) return;
+    if (identical(next, role)) {
+      chat.selectAgent(tool);
+    } else {
+      selectRole(next, agent: tool);
+    }
+  }
+
+  void selectRole(RoleConfig next, {AgentTool? agent}) {
     if (isBusy || identical(next, role)) return;
     chat.setRole(next);
+    if (agent != null && next.order.contains(agent)) chat.selectAgent(agent);
     _record({'t': 'role', 'name': next.name});
     final speaker = chat.activeSpeaker;
     _note('Now talking to ${speaker.name} · ${speaker.role}');

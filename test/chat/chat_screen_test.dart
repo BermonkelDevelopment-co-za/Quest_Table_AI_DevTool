@@ -149,17 +149,36 @@ void main() {
     expect(chat.items.last, isA<HandoverNote>());
   });
 
-  testWidgets('the role picker switches to CLuhan', (tester) async {
+  testWidgets('the staff picker selects the role and provider together', (
+    tester,
+  ) async {
     final chat = await pumpApp(tester);
 
-    await tester.tap(find.byTooltip('Choose the role'));
+    await tester.tap(find.byTooltip('Choose staff'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Legal Advisor').last);
+    expect(find.text('Codex | Developer | Codex'), findsWidgets);
+    expect(find.text('Claude | Developer | Claude'), findsWidgets);
+    await tester.tap(find.text('CLuhan | Legal Advisor | Claude').last);
     await tester.pumpAndSettle();
 
     expect(chat.role.name, 'Legal Advisor');
+    expect(chat.activeAgent, AgentTool.claude);
     expect(find.text('Give CLuhan a quest…'), findsOneWidget);
     expect(find.text('Now talking to CLuhan · Legal Advisor'), findsOneWidget);
+    await tester.tap(find.byTooltip('Choose staff'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Claude | Developer | Claude'));
+    await tester.pumpAndSettle();
+    expect(chat.role.name, 'Developer');
+    expect(chat.activeAgent, AgentTool.claude);
+    expect(find.text('Now talking to Claude · Developer'), findsOneWidget);
+    expect(find.byTooltip('Model and effort for Claude'), findsOneWidget);
+    await tester.tap(find.byTooltip('Choose staff'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Codex | Developer | Codex'));
+    await tester.pumpAndSettle();
+    expect(chat.activeAgent, AgentTool.codex);
+    expect(find.byTooltip('Model and effort for Codex'), findsOneWidget);
   });
 
   testWidgets('the ChatGPT tab opens next to the quests and back', (
@@ -197,7 +216,10 @@ void main() {
     // Both agents, with Claude's context from the sample run.
     expect(find.text('Context'), findsNWidgets(2));
     expect(find.text('31.3k of 1M'), findsOneWidget);
-    expect(find.text('Waiting for context data from this quest'), findsOneWidget);
+    expect(
+      find.text('Waiting for context data from this quest'),
+      findsOneWidget,
+    );
     expect(find.byTooltip('Refresh account usage'), findsOneWidget);
     expect(find.text('lib/settings/settings_screen.dart'), findsWidgets);
 

@@ -1,10 +1,11 @@
 # Handoff
-Last updated by: Codex — 2026-11-16 01:29 SAST
+Last updated by: Codex — 2026-11-16 01:34 SAST
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Replaced separate character/role menus with one Choose staff menu in composer.dart. Every configured role/provider pair appears with avatar and Name | Role | Provider; selected chip uses the same format. QuestSession.selectStaff sets role/provider together so the model menu and role-change note identify the chosen staff member. Access controls wrap rather than being hidden by the longer label; chip text truncates only when constrained. 34 chat/screen/session tests pass; analyzer clean. This change is source-only: existing open Windows builds still need rebuilding/restarting.
 - Fixed account usage tracking: both tools refresh at app startup without a project, every two minutes while idle, after runs, and from Insights refresh. Codex uses authenticated app-server initialize + account/rateLimits/read (no model turn); displays the most-used primary/secondary window and its reset. Claude uses existing /usage. Failed checks clear stale percentages and show recovery guidance. Codex context reads this quest's rollout token_count record via thread/read path, persists ContextSnapshot window in history, and guards against quest switches during refresh. Before any run, context says Not started. This supersedes earlier notes that Codex usage/context cannot be read.
 - Verified live: Codex account query returned 93% initially; rebuilt Windows app startup visibly showed Codex 96%, Claude 91% without any project. 104 tests passed, 1 opt-in real-agent test skipped; flutter analyze clean; flutter build windows succeeded. Release app is open alongside the older debug app. Actual post-run Codex context reading has not yet been verified against a real Quest Table Codex quest; thread/read rollout path is marked unstable by the installed CLI schema.
 - Applied the user-supplied Bermonkel light/dark references as styling only: icy light surfaces/navy text, deep navy dark surfaces/light text, cyan-blue primary and violet secondary accents, subtle background/panel gradients, blue composer border/glow, Segoe UI. Existing layout/content retained; terminal keeps its fixed PowerShell theme. Final flutter analyze clean; flutter test: 99 passed, 1 real-agent test skipped. Native visual review remains pending.

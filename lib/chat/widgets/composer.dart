@@ -174,15 +174,9 @@ class _ComposerState extends State<Composer> {
               ),
               const SizedBox(width: 2),
               Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _speakerMenu(role, agent),
-                      _roleMenu(role),
-                      _accessMenu(),
-                    ],
-                  ),
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [_staffMenu(role, agent), _accessMenu()],
                 ),
               ),
               const SizedBox(width: 6),
@@ -216,57 +210,38 @@ class _ComposerState extends State<Composer> {
     );
   }
 
-  /// Who takes the quest: the role's characters (Codey, Clyde…).
-  Widget _speakerMenu(RoleConfig role, AgentTool agent) {
+  /// One roster of every configured character, role and provider.
+  Widget _staffMenu(RoleConfig role, AgentTool agent) {
     final speaker = role.speaker(agent);
-    final canPick = role.order.length > 1 && !_running;
-    return MenuAnchor(
-      menuChildren: [
-        for (final tool in role.order)
-          MenuItemButton(
-            leadingIcon: SpeakerAvatar(role.speaker(tool), size: 24),
-            trailingIcon: tool == agent
-                ? const Icon(Icons.check, size: 18)
-                : null,
-            onPressed: () => _session.chat.selectAgent(tool),
-            child: Text('${role.speaker(tool).name}   ${tool.label}'),
-          ),
-      ],
-      builder: (context, controller, _) => _ChipButton(
-        tooltip: 'Who takes the quest',
-        onPressed: canPick ? () => _toggle(controller) : null,
-        leading: SpeakerAvatar(speaker, size: 20),
-        label: speaker.name,
-        showArrow: role.order.length > 1,
-      ),
+    final staffCount = _session.roles.fold<int>(
+      0,
+      (count, r) => count + r.order.length,
     );
-  }
-
-  Widget _roleMenu(RoleConfig role) {
-    final roles = _session.roles;
+    String label(RoleConfig r, AgentTool tool) =>
+        '${r.speaker(tool).name} | ${r.name} | ${tool.label}';
     return MenuAnchor(
       menuChildren: [
-        for (final option in roles)
-          MenuItemButton(
-            trailingIcon: identical(option, role)
-                ? const Icon(Icons.check, size: 18)
-                : null,
-            onPressed: () => _session.selectRole(option),
-            child: Text(option.name),
-          ),
+        for (final option in _session.roles)
+          for (final tool in option.order)
+            MenuItemButton(
+              leadingIcon: SpeakerAvatar(option.speaker(tool), size: 26),
+              trailingIcon: option.name == role.name && tool == agent
+                  ? const Icon(Icons.check, size: 18)
+                  : null,
+              onPressed: _running
+                  ? null
+                  : () => _session.selectStaff(option, tool),
+              child: Text(label(option, tool)),
+            ),
       ],
       builder: (context, controller, _) => _ChipButton(
-        tooltip: 'Choose the role',
-        onPressed: roles.length > 1 && !_running
+        tooltip: 'Choose staff',
+        onPressed: staffCount > 1 && !_running
             ? () => _toggle(controller)
             : null,
-        leading: Icon(
-          Icons.shield_outlined,
-          size: 16,
-          color: context.quest.muted,
-        ),
-        label: role.name,
-        showArrow: roles.length > 1,
+        leading: SpeakerAvatar(speaker, size: 20),
+        label: label(role, agent),
+        showArrow: staffCount > 1,
       ),
     );
   }
@@ -470,7 +445,14 @@ class _ChipButton extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (leading != null) ...[leading!, const SizedBox(width: 7)],
-              Text(label, style: TextStyle(fontSize: 13.5, color: color)),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 13.5, color: color),
+                ),
+              ),
               if (trailingText != null) ...[
                 const SizedBox(width: 5),
                 Text(
