@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-15 22:40
+Last updated by: Claude Code — 2026-11-15 23:00
 
 ## Working on
 Initial project setup for Quest Table (agent control room app, Windows desktop, Flutter).
@@ -10,15 +10,22 @@ Initial project setup for Quest Table (agent control room app, Windows desktop, 
 - Role design files moved into `config/roles/` (`_common.yaml`, `developer.yaml`, `legal.yaml`) and registered as assets in `pubspec.yaml`
 - `.env` added to `.gitignore`
 
+- Claude parsers with tests (15 tests pass, analyzer clean):
+  `lib/agents/agent_event.dart`, `lib/agents/claude/claude_stream_parser.dart`,
+  `lib/agents/claude/claude_usage_report.dart`, `lib/agents/status_line.dart`
+
 ## In progress (exactly where I stopped: file, function, what's left)
-Nothing in progress. `lib/main.dart` is still the template counter app.
+Nothing in progress. `lib/main.dart` is still the template counter app. No process running code yet
+(the parsers only take lines of text).
 
 ## Next steps (numbered, specific)
 1. (Done) Claude success run and `/usage` report captured, see Gotchas.
 2. After the Codex limit resets (Nov 16th 2026, 12:26 AM), capture a successful
    `codex exec --json --skip-git-repo-check --ephemeral -s read-only "Reply with exactly: hi"` run into
    `test/fixtures/codex_success.jsonl`, and look for the token-count / `used_percent` events.
-3. Write parsers for both formats with unit tests against the fixtures in `test/fixtures/`.
+3. Write `lib/agents/codex/codex_stream_parser.dart` producing the same `AgentEvent`s from the Codex fixtures
+   (map `error`/`turn.failed` to a failed `RunFinished`; the usage-limit text holds the reset time), plus tests.
+   Claude parsers are done.
 4. Build the first screen: pick a project folder, choose Codex or Claude, send a prompt, stream the reply (Markdown) and show tokens/usage.
 5. Then add the Developer role with automatic Codex → Claude handover from `config/roles/developer.yaml`.
 

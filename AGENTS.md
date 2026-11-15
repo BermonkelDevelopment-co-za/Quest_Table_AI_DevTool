@@ -32,6 +32,11 @@ Lint rules: `package:flutter_lints/flutter.yaml` (see `analysis_options.yaml`). 
 
 ## Project layout
 - `lib/main.dart`: app entry point (still the template counter app)
+- `lib/agents/agent_event.dart`: tool-neutral events (session started, text, tool use/result, rate limit, run finished, token usage)
+- `lib/agents/claude/claude_stream_parser.dart`: turns `claude -p --output-format stream-json --verbose` lines into events
+- `lib/agents/claude/claude_usage_report.dart`: reads the percentages from `claude -p "/usage"` (zero tokens)
+- `lib/agents/status_line.dart`: reads the `STATUS: DONE|NEEDS_FIX|BLOCKED` line roles must end with
+- `test/agents/`: parser tests; `test/fixtures/`: real captured CLI output (personal paths redacted)
 - `test/widget_test.dart`: template smoke test
 - `config/roles/`: role definitions, registered as assets in `pubspec.yaml`
   - `_common.yaml`: rules every role gets (stay in scope, honest results, `STATUS:` line)
