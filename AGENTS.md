@@ -90,7 +90,7 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTable\board\`, `BoardManager`
   from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
 - `lib/spellbook/`: the Spellbook (book icon in the header): tools that run fixed commands in the app, no agent.
-  `new_flutter_app.dart` (`flutter create --org … <name>` then `git init`, name/org validation),
+  `new_project.dart` (`NewProject`: Flutter = `flutter create --org … <name>`, React = `npx --yes create-vite@6 <name> --template react-ts|react` + `npm install`; then `git init`; name/org checks),
   `spellbook.dart` (menu + dialog; uses `QuestSession.commandRunner`, the same runner as the checks).
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`

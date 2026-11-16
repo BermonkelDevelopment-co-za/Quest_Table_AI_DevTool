@@ -15,11 +15,13 @@ void main() {
       for (final s in spellsFor(text)) s.slash,
     ];
     const conjure = ['castConjureFlutter'];
-    expect(slashes('/'), conjure);
-    expect(slashes('/cast'), conjure);
+    const both = ['castConjureFlutter', 'castConjureReact'];
+    expect(slashes('/'), both);
+    expect(slashes('/cast'), both);
+    expect(slashes('/react'), ['castConjureReact']);
     expect(slashes('/castConjureFlutter'), conjure);
-    expect(slashes('/castconjure'), conjure);
-    expect(slashes('/conjure'), conjure);
+    expect(slashes('/castconjureF'), conjure);
+    expect(slashes('/conjure'), both);
     expect(slashes('/Flutter'), conjure);
     expect(slashes('/nothing'), isEmpty);
     // Normal messages and "/word" with more text after it aren't spells.
@@ -27,33 +29,34 @@ void main() {
     expect(slashes('/castConjureFlutter please'), isEmpty);
   });
 
-  testWidgets('typing /conj shows the spell above the bar; Enter casts it', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final starter = FakeStarter((_, _) => FakeProcess());
-    final session = QuestSession(
-      chat: ChatController(role: RoleConfig.basic, isPreview: true),
-      locator: FakeLocator(),
-      starter: starter.start,
-    );
-    await tester.pumpWidget(QuestTableApp(session: session));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'typing /castConjureF shows the spell above the bar; Enter casts it',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final starter = FakeStarter((_, _) => FakeProcess());
+      final session = QuestSession(
+        chat: ChatController(role: RoleConfig.basic, isPreview: true),
+        locator: FakeLocator(),
+        starter: starter.start,
+      );
+      await tester.pumpWidget(QuestTableApp(session: session));
+      await tester.pumpAndSettle();
 
-    final bar = find.byType(TextField).first;
-    await tester.enterText(bar, '/conj');
-    await tester.pump();
-    expect(find.text('/castConjureFlutter'), findsOneWidget);
-    expect(find.text('Enter · no usage'), findsOneWidget);
+      final bar = find.byType(TextField).first;
+      await tester.enterText(bar, '/castConjureF');
+      await tester.pump();
+      expect(find.text('/castConjureFlutter'), findsOneWidget);
+      expect(find.text('Enter · no usage'), findsOneWidget);
 
-    await tester.tap(bar);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(find.text('Conjure Flutter app'), findsOneWidget); // the dialog
-    expect(find.text('/castConjureFlutter'), findsNothing); // bar cleared
-    expect(starter.started, isEmpty); // no agent, no usage
-    expect(session.chat.items, isEmpty); // nothing sent to the chat
-  });
+      await tester.tap(bar);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Conjure Flutter app'), findsOneWidget); // the dialog
+      expect(find.text('/castConjureFlutter'), findsNothing); // bar cleared
+      expect(starter.started, isEmpty); // no agent, no usage
+      expect(session.chat.items, isEmpty); // nothing sent to the chat
+    },
+  );
 }

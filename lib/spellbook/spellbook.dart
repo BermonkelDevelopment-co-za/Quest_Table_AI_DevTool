@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../chat/checks.dart';
 import '../chat/quest_session.dart';
 import '../theme/app_theme.dart';
-import 'new_flutter_app.dart';
+import 'new_project.dart';
 
 /// One Spellbook tool: in the menu, and as `/<slash>` in the prompt bar.
 class Spell {
@@ -34,7 +34,16 @@ final spells = <Spell>[
     label: 'Conjure Flutter app',
     description: 'flutter create + git init, then open it',
     icon: Icons.add_box_outlined,
-    cast: showNewFlutterAppDialog,
+    cast: (context, session) =>
+        showNewProjectDialog(context, session, ProjectKind.flutter),
+  ),
+  Spell(
+    slash: 'castConjureReact',
+    label: 'Conjure React app',
+    description: 'Vite React template + npm install + git init, then open it',
+    icon: Icons.web_outlined,
+    cast: (context, session) =>
+        showNewProjectDialog(context, session, ProjectKind.react),
   ),
 ];
 
@@ -117,29 +126,34 @@ class SpellbookButton extends StatelessWidget {
   }
 }
 
-Future<void> showNewFlutterAppDialog(
+Future<void> showNewProjectDialog(
   BuildContext context,
   QuestSession session,
+  ProjectKind kind,
 ) => showDialog<void>(
   context: context,
   barrierDismissible: false,
-  builder: (context) => _NewFlutterAppDialog(session: session),
+  builder: (context) => _NewProjectDialog(session: session, kind: kind),
 );
 
-class _NewFlutterAppDialog extends StatefulWidget {
-  const _NewFlutterAppDialog({required this.session});
+class _NewProjectDialog extends StatefulWidget {
+  const _NewProjectDialog({required this.session, required this.kind});
 
   final QuestSession session;
+  final ProjectKind kind;
 
   @override
-  State<_NewFlutterAppDialog> createState() => _NewFlutterAppDialogState();
+  State<_NewProjectDialog> createState() => _NewProjectDialogState();
 }
 
-class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
+class _NewProjectDialogState extends State<_NewProjectDialog> {
   final _name = TextEditingController();
-  final _org = TextEditingController(text: NewFlutterApp.defaultOrg);
+  final _org = TextEditingController(text: NewProject.defaultOrg);
   String? _folder;
   bool _git = true;
+  bool _typescript = true;
+
+  bool get _flutter => widget.kind == ProjectKind.flutter;
 
   bool _running = false;
   String? _current;
@@ -167,20 +181,22 @@ class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
     super.dispose();
   }
 
-  NewFlutterApp? get _spell => _folder == null
+  NewProject? get _spell => _folder == null
       ? null
-      : NewFlutterApp(
+      : NewProject(
+          kind: widget.kind,
           parentDir: _folder!,
           name: _name.text.trim(),
           org: _org.text.trim(),
+          typescript: _typescript,
           gitInit: _git,
         );
 
   String? get _problem {
     final spell = _spell;
     if (spell == null) return 'Choose a folder';
-    return projectNameProblem(spell.name) ??
-        orgProblem(spell.org) ??
+    return spell.nameProblem() ??
+        (_flutter ? orgProblem(spell.org) : null) ??
         (!widget.session.chat.isPreview &&
                 Directory(spell.projectDir).existsSync()
             ? '${spell.projectDir} already exists'
@@ -230,11 +246,11 @@ class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
     final problem = _problem;
     final locked = _running || _succeeded;
     return AlertDialog(
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.auto_stories_outlined),
-          SizedBox(width: 10),
-          Text('Conjure Flutter app'),
+          const Icon(Icons.auto_stories_outlined),
+          const SizedBox(width: 10),
+          Text(_flutter ? 'Conjure Flutter app' : 'Conjure React app'),
         ],
       ),
       content: SizedBox(
@@ -247,9 +263,9 @@ class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
               controller: _name,
               autofocus: true,
               enabled: !locked,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'App name',
-                hintText: 'my_app',
+                hintText: _flutter ? 'my_app' : 'my-app',
               ),
               onSubmitted: (_) => _cast(),
             ),
@@ -275,14 +291,25 @@ class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _org,
-              enabled: !locked,
-              decoration: const InputDecoration(
-                labelText: 'Organisation (package id prefix)',
+            if (_flutter) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _org,
+                enabled: !locked,
+                decoration: const InputDecoration(
+                  labelText: 'Organisation (package id prefix)',
+                ),
               ),
-            ),
+            ] else
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _typescript,
+                onChanged: locked
+                    ? null
+                    : (on) => setState(() => _typescript = on!),
+                title: const Text('TypeScript'),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _git,
