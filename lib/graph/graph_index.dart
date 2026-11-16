@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:sqlite3/sqlite3.dart';
+import 'package:sqlite3/common.dart';
+
+import 'sqlite_open_stub.dart' if (dart.library.ffi) 'sqlite_open_io.dart';
 
 /// What one indexing pass did.
 class IndexReport {
@@ -47,7 +49,7 @@ class GraphIndex {
   /// Opens (or creates) the index database at [dbPath].
   factory GraphIndex.open(String dbPath) {
     File(dbPath).parent.createSync(recursive: true);
-    final db = sqlite3.open(dbPath);
+    final db = openDatabase(dbPath);
     // Searches and updates run in separate isolates with their own
     // connections: wait for a lock instead of failing with "database is
     // locked". Set first, so even the next statement waits.
@@ -66,7 +68,7 @@ class GraphIndex {
     return GraphIndex._(db);
   }
 
-  final Database _db;
+  final CommonDatabase _db;
 
   /// Folders never indexed: version control, build output, dependencies.
   static const ignoredDirs = {
