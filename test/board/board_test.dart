@@ -282,6 +282,8 @@ void main() {
 
     expect(find.text('No project yet'), findsOneWidget);
     expect(find.text('Choose a folder to work in'), findsOneWidget);
+    // The little wizard stands on the card (he only walks outside tests).
+    expect(find.bySemanticsLabel('Little wizard'), findsOneWidget);
 
     session.selectManager();
     await tester.pumpAndSettle();

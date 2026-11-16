@@ -70,6 +70,7 @@ flutter:
     - config/roles/
     - config/board.yaml
     - assets/avatars/
+    - assets/wizard/
     - assets/icons/
 
   # To add assets to your application, add an assets section, like this:

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../board/board_panel.dart';
 import '../../history/quest_store.dart';
 import '../../theme/app_theme.dart';
 import '../quest_session.dart';
+import 'walking_wizard.dart';
 
 /// Shown in the middle of an empty chat: the project and branch, recent
 /// projects to switch to, and the folder picker, with a little wizard
-/// peeking over the top.
+/// walking along the top.
 class StartCard extends StatelessWidget {
   const StartCard({
     required this.session,
@@ -33,59 +33,55 @@ class StartCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
-          child: Stack(
-            clipBehavior: Clip.none,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 26),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _Box(
-                      children: [
-                        _Line(
-                          icon: Icons.folder_outlined,
-                          text: session.projectName ?? 'No project yet',
-                          muted: dir == null,
-                          onTap: session.isBusy ? null : onChooseFolder,
-                        ),
-                        if (dir != null) ...[
-                          Divider(height: 1, color: quest.border),
-                          _Line(
-                            icon: Icons.account_tree_outlined,
-                            text: session.branch ?? 'No git branch',
-                            muted: session.branch == null,
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    _Box(
-                      children: [
-                        for (final project in recent)
-                          _Line(
-                            icon: Icons.history,
-                            text: project.name,
-                            detail: 'Recent',
-                            onTap: session.isBusy
-                                ? null
-                                : () => session.openProject(project.path),
-                          ),
-                        _Line(
-                          icon: Icons.create_new_folder_outlined,
-                          text: 'Choose a folder to work in',
-                          onTap: session.isBusy ? null : onChooseFolder,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              // The little wizard strolls along the top of the card.
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14),
+                child: WalkingWizard(),
               ),
-              // The little wizard, sitting on the top card like a mascot.
-              Positioned(
-                right: 18,
-                top: -8,
-                child: ManagerAvatar(session.manager, size: 40),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _Box(
+                    children: [
+                      _Line(
+                        icon: Icons.folder_outlined,
+                        text: session.projectName ?? 'No project yet',
+                        muted: dir == null,
+                        onTap: session.isBusy ? null : onChooseFolder,
+                      ),
+                      if (dir != null) ...[
+                        Divider(height: 1, color: quest.border),
+                        _Line(
+                          icon: Icons.account_tree_outlined,
+                          text: session.branch ?? 'No git branch',
+                          muted: session.branch == null,
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _Box(
+                    children: [
+                      for (final project in recent)
+                        _Line(
+                          icon: Icons.history,
+                          text: project.name,
+                          detail: 'Recent',
+                          onTap: session.isBusy
+                              ? null
+                              : () => session.openProject(project.path),
+                        ),
+                      _Line(
+                        icon: Icons.create_new_folder_outlined,
+                        text: 'Choose a folder to work in',
+                        onTap: session.isBusy ? null : onChooseFolder,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
