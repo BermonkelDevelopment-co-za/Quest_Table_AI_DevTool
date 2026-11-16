@@ -8,6 +8,7 @@ import '../agents/status_line.dart';
 import '../board/board.dart';
 import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
+import '../game/climber_panel.dart';
 import '../game/runner_strip.dart';
 import '../hr/hr_panel.dart';
 import '../terminal/shell.dart';
@@ -233,6 +234,11 @@ class _ChatScreenState extends State<ChatScreen> {
             session: _session,
             open: _session.hrSelected,
             maxHeight: constraints.maxHeight - 360,
+          ),
+          ClimberPanel(
+            session: _session,
+            open: _session.climberOn,
+            maxHeight: constraints.maxHeight - 220,
           ),
           _windowCentered(
             _centered(

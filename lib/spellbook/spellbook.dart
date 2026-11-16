@@ -57,6 +57,14 @@ final spells = <Spell>[
     whileBusy: true,
     cast: (context, session) => session.setGameOn(true),
   ),
+  Spell(
+    slash: 'castStimulation_II',
+    label: 'Stimulation II',
+    description: 'Bounce the wizard up through floating pages and clouds',
+    icon: Icons.stairs_outlined,
+    whileBusy: true,
+    cast: (context, session) => session.setClimberOn(true),
+  ),
 ];
 
 /// The spells matching what's typed in the prompt bar, ignoring case:

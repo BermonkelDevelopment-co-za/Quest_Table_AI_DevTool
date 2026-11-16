@@ -96,6 +96,24 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Stimulation II is open above the prompt bar.
+  bool climberOn = false;
+
+  /// Best Stimulation II height, saved with the settings.
+  int climberBest = 0;
+
+  void setClimberOn(bool on) {
+    climberOn = on;
+    notifyListeners();
+  }
+
+  void recordClimberScore(int score) {
+    if (score <= climberBest) return;
+    climberBest = score;
+    _saveSettings();
+    notifyListeners();
+  }
+
   /// Light, dark, or following Windows (the default).
   ThemeMode themeMode = ThemeMode.system;
 
@@ -145,6 +163,7 @@ class QuestSession extends ChangeNotifier {
         ThemeMode.values.where((m) => m.name == saved['theme']).firstOrNull ??
         ThemeMode.system;
     if (saved['gameBest'] case final int best) gameBest = best;
+    if (saved['climberBest'] case final int best) climberBest = best;
   }
 
   void _saveSettings() => settingsStore?.save({
@@ -161,6 +180,7 @@ class QuestSession extends ChangeNotifier {
     'autoHandover': autoHandover,
     'theme': themeMode.name,
     'gameBest': gameBest,
+    'climberBest': climberBest,
   });
 
   final ChatController chat;

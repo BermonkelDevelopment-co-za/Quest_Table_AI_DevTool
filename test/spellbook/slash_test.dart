@@ -16,11 +16,11 @@ void main() {
     ];
     const conjure = ['castConjureFlutter'];
     const both = ['castConjureFlutter', 'castConjureReact'];
-    const all = [...both, 'castStimulation_I'];
+    const all = [...both, 'castStimulation_I', 'castStimulation_II'];
     expect(slashes('/'), all);
     expect(slashes('/cast'), all);
-    expect(slashes('/stim'), ['castStimulation_I']);
-    expect(slashes('/castStimulation_I'), ['castStimulation_I']);
+    expect(slashes('/stim'), ['castStimulation_I', 'castStimulation_II']);
+    expect(slashes('/castStimulation_II'), ['castStimulation_II']);
     expect(slashes('/react'), ['castConjureReact']);
     expect(slashes('/castConjureFlutter'), conjure);
     expect(slashes('/castconjureF'), conjure);
