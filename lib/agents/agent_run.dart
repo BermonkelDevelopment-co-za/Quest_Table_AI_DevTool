@@ -107,6 +107,34 @@ class AgentCommand {
     ponytailVariable: settings.ponytail.name,
   };
 
+  /// Codex's environment: the Ponytail level, and PATH without the folder of
+  /// Microsoft Store app shortcuts. Codex's Windows sandbox can't start those
+  /// (`CreateProcessAsUserW failed: 5`), and the Store's `pwsh.exe` there
+  /// would be Codex's first choice of shell, so every command failed. Without
+  /// it Codex uses Windows PowerShell, which the sandbox can start.
+  static Map<String, String> codexEnvironment(
+    AgentSettings settings, {
+    String? path,
+  }) {
+    final current =
+        path ?? (Platform.isWindows ? Platform.environment['PATH'] : null);
+    return {
+      ...ponytailEnvironment(settings),
+      if (current != null) 'PATH': withoutStoreApps(current),
+    };
+  }
+
+  /// [path] minus `...\AppData\Local\Microsoft\WindowsApps`.
+  static String withoutStoreApps(String path) => path
+      .split(';')
+      .where(
+        (dir) => !RegExp(
+          r'[\\/]AppData[\\/]Local[\\/]Microsoft[\\/]WindowsApps[\\/]?$',
+          caseSensitive: false,
+        ).hasMatch(dir.trim()),
+      )
+      .join(';');
+
   /// `claude -p "/usage"`: answered locally, costs no tokens.
   factory AgentCommand.claudeUsage(String executable) => AgentCommand(
     executable,
@@ -160,24 +188,20 @@ class AgentCommand {
         ...options,
         resumeSessionId,
         _safePrompt(briefed),
-      ], environment: ponytailEnvironment(settings));
+      ], environment: codexEnvironment(settings));
     }
-    return AgentCommand(
-      executable,
-      environment: ponytailEnvironment(settings),
-      [
-        'exec',
-        ...options,
-        _safePrompt(
-          [
-            role.instructionsFor(AgentTool.codex),
-            if (questGraph != null) questGraphHint,
-            '---',
-            briefed,
-          ].join('\n\n'),
-        ),
-      ],
-    );
+    return AgentCommand(executable, environment: codexEnvironment(settings), [
+      'exec',
+      ...options,
+      _safePrompt(
+        [
+          role.instructionsFor(AgentTool.codex),
+          if (questGraph != null) questGraphHint,
+          '---',
+          briefed,
+        ].join('\n\n'),
+      ),
+    ]);
   }
 
   /// The MCP server name both tools get for Quest Graph.

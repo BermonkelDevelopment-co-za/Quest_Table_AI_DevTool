@@ -108,6 +108,40 @@ ThemeData buildQuestTheme(Brightness brightness) {
     colorScheme: scheme,
     scaffoldBackgroundColor: colors.background,
     extensions: [colors],
+    // A clear accent tint on hover for every row, chip and list item
+    // (InkWell and ListTile use these), instead of Material's faint grey.
+    hoverColor: colors.accent.withValues(alpha: 0.10),
+    focusColor: colors.accent.withValues(alpha: 0.14),
+    highlightColor: colors.accent.withValues(alpha: 0.14),
+    splashColor: colors.accent.withValues(alpha: 0.12),
+    // Icon buttons light up in the accent colour on hover.
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.pressed)
+              ? colors.accent.withValues(alpha: 0.18)
+              : states.contains(WidgetState.hovered)
+              ? colors.accent.withValues(alpha: 0.12)
+              : null,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.hovered) &&
+                  !states.contains(WidgetState.disabled)
+              ? colors.accent
+              : null,
+        ),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.hovered)
+              ? colors.accent.withValues(alpha: 0.12)
+              : null,
+        ),
+      ),
+    ),
     tooltipTheme: const TooltipThemeData(
       waitDuration: Duration(milliseconds: 400),
     ),

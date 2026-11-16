@@ -4,6 +4,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../agents/status_line.dart';
 import '../board/board.dart';
 import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
@@ -241,7 +242,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Transform.translate(
-                          offset: const Offset(0, 9), // feet on the bar's edge
+                          offset: const Offset(0, 5), // feet on the bar's edge
                           child: const WalkingWizard(height: 40, jumpIn: true),
                         ),
                       ),
@@ -292,7 +293,8 @@ class _ChatScreenState extends State<ChatScreen> {
           lastSpeaker = null;
         case AgentReply():
           labelFor(item.speaker);
-          entries.add(MessageMarkdown(item.text));
+          final text = withoutStatusLine(item.text);
+          if (text.isNotEmpty) entries.add(MessageMarkdown(text));
         case StepGroup():
           labelFor(item.speaker);
           entries.add(StepGroupTile(item));

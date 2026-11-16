@@ -80,4 +80,26 @@ void main() {
       contains('--dangerously-bypass-approvals-and-sandbox'),
     );
   });
+
+  test("Codex's PATH leaves out the Store app shortcuts", () {
+    const path =
+        r'C:\Windows\system32;C:\Users\me\AppData\Local\Microsoft\WindowsApps;'
+        r'C:\Program Files\Git\cmd;C:\Users\me\AppData\Local\Microsoft\WindowsApps\';
+    expect(
+      AgentCommand.withoutStoreApps(path),
+      r'C:\Windows\system32;C:\Program Files\Git\cmd',
+    );
+    // The app package folder Codex itself lives in is kept.
+    expect(
+      AgentCommand.withoutStoreApps(
+        r'C:\Program Files\WindowsApps\OpenAI.Codex',
+      ),
+      r'C:\Program Files\WindowsApps\OpenAI.Codex',
+    );
+    final env = AgentCommand.codexEnvironment(
+      const AgentSettings(),
+      path: r'C:\a;C:\Users\me\AppData\Local\Microsoft\WindowsApps',
+    );
+    expect(env['PATH'], r'C:\a');
+  });
 }

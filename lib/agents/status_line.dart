@@ -21,3 +21,13 @@ RoleStatus? parseStatusLine(String reply) {
     _ => null,
   };
 }
+
+/// [reply] without its final STATUS line, for showing in the chat (the
+/// status badge under the reply already says it).
+String withoutStatusLine(String reply) {
+  final lines = reply.trimRight().split(RegExp(r'\r?\n'));
+  if (lines.isNotEmpty && _statusLine.hasMatch(lines.last.trim())) {
+    lines.removeLast();
+  }
+  return lines.join('\n').trimRight();
+}

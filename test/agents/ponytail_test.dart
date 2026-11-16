@@ -97,15 +97,16 @@ enabled = true
         expect(claudeEnv(const AgentSettings()), {
           'PONYTAIL_DEFAULT_MODE': 'full',
         });
-        expect(codexEnv(const AgentSettings(ponytail: PonytailLevel.ultra)), {
-          'PONYTAIL_DEFAULT_MODE': 'ultra',
-        });
+        expect(
+          codexEnv(const AgentSettings(ponytail: PonytailLevel.ultra)),
+          containsPair('PONYTAIL_DEFAULT_MODE', 'ultra'),
+        );
         expect(
           codexEnv(
             const AgentSettings(ponytail: PonytailLevel.off),
             resume: 't',
           ),
-          {'PONYTAIL_DEFAULT_MODE': 'off'},
+          containsPair('PONYTAIL_DEFAULT_MODE', 'off'),
         );
       },
     );

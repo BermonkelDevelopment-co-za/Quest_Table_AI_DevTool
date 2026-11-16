@@ -21,4 +21,16 @@ void main() {
     expect(parseStatusLine('STATUS: done'), isNull);
     expect(parseStatusLine('STATUS: FINISHED'), isNull);
   });
+
+  test('withoutStatusLine drops only a final STATUS line', () {
+    expect(withoutStatusLine('6 + 6 = 12\n\nSTATUS: DONE'), '6 + 6 = 12');
+    expect(withoutStatusLine('Blocked.\r\nSTATUS: BLOCKED\n'), 'Blocked.');
+    expect(withoutStatusLine('STATUS: DONE'), '');
+    // Not a final status line: kept.
+    expect(
+      withoutStatusLine('STATUS: DONE\nmore text'),
+      'STATUS: DONE\nmore text',
+    );
+    expect(withoutStatusLine('No status here'), 'No status here');
+  });
 }
