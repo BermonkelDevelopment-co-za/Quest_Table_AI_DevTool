@@ -11,8 +11,13 @@ shared_instructions: |
   So don't run the handoff skill ($handoff or /handoff), don't edit HANDOFF.md and don't commit,
   unless the task asks you to. This replaces any general rule to hand off before stopping.
   Never claim something was tested, built or verified unless you actually ran it.
-  For work with several steps, keep a short step list as you go (TaskCreate/TaskUpdate in Claude Code,
-  your plan in Codex) and tick steps off when done; Bernard sees it live.
+  Step list: whenever the task means editing files or running more than one command, your FIRST
+  action is a short step list (3 to 7 steps), and you keep it current: mark a step in progress when you
+  start it and completed when it's done. Bernard watches it live in the app.
+    Claude Code: load the tools with ToolSearch "select:TaskCreate,TaskUpdate", then one TaskCreate per
+    step and TaskUpdate (status in_progress / completed) as you go.
+    Codex: use your plan tool the same way.
+  Skip it only for a plain answer that changes nothing.
   Your final line must be exactly one of:
     STATUS: DONE        - your part is finished and meets the criteria
     STATUS: NEEDS_FIX   - you found problems that must be fixed (list them in your reply)
