@@ -104,7 +104,7 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   without `STATUS: DONE` (max 2 automatic hops per message). `_runTool` returns `_RunOutcome` and awaits the
   usage refresh. `RoleConfig.handoverAt(tool)` (default 90). 118 tests pass, analyzer clean, Windows build works.
   Not yet tried with real agents. Known limit: if a usage refresh is already running when a run ends, the
-  decision uses the previous number. No UI toggle for `autoHandover` yet.
+  decision uses the previous number. Switch in Insights (see Done).
 - STEP 3 DONE: the app writes its own structured handoff at every handover (automatic or the card button).
   `lib/handoff/handoff_report.dart` (`HandoffReport.toMarkdown()`, `withHandoffSection()` puts it between
   `<!-- quest-table:handoff:start/end -->` under the first heading of the project's HANDOFF.md, replacing the
