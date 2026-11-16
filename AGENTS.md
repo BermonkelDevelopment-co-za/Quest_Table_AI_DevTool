@@ -81,6 +81,10 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `lib/agents/agent_event_json.dart`: agent events to and from JSON for the quest logs
 - `lib/terminal/`: the terminal panel. `shell.dart` picks `shell_io.dart` (PowerShell in a Windows pseudo-console
   via `flutter_pty`) or `shell_stub.dart` on the web; `terminal_panel.dart` renders tabs with `xterm`.
+- `lib/graph/`: Quest Graph. `graph_index.dart` (SQLite + FTS5 index of one project, incremental) and
+  `quest_graph.dart` (background isolate, folder watcher, pause during agent runs). Index files live in
+  `%LOCALAPPDATA%\QuestTable\graph\`, never in the project.
+- `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
   `support/fake_process.dart` (fake processes and locator), `fixtures/` (real captured CLI output,

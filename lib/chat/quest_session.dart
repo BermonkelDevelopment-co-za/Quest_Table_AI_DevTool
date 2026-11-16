@@ -11,6 +11,7 @@ import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
+import '../graph/quest_graph.dart';
 import '../handoff/git_tools.dart';
 import '../handoff/handoff_report.dart';
 import '../history/quest_store.dart';
@@ -30,6 +31,7 @@ class QuestSession extends ChangeNotifier {
     BranchReader? branchReader,
     FileOpener? fileOpener,
     GitRunner? gitRunner,
+    this.graphFactory,
     this.store,
     List<ModelOption>? codexModels,
     CodexUsageReader? codexUsageReader,
@@ -80,8 +82,16 @@ class QuestSession extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _usageTimer?.cancel();
+    _graph?.dispose();
     super.dispose();
   }
+
+  /// Creates Quest Graph per project; null keeps it off (tests, preview).
+  final GraphFactory? graphFactory;
+  QuestGraph? _graph;
+
+  /// Quest Graph for the open project, or null when it's off.
+  QuestGraph? get graph => _graph;
 
   Future<void> refreshCodexUsage() async {
     if (chat.isPreview || _disposed || !_refreshingUsage.add(AgentTool.codex)) {
@@ -337,6 +347,15 @@ class QuestSession extends ChangeNotifier {
   }
 
   void _startFresh(String dir) {
+    final current = _graph;
+    if (current == null || !samePath(current.root, dir)) {
+      current
+        ?..removeListener(notifyListeners)
+        ..dispose();
+      _graph = graphFactory?.call(dir)
+        ?..addListener(notifyListeners)
+        ..start();
+    }
     _projectDir = dir;
     if (!samePath(dir, _branchDir ?? '')) _branch = null;
     _sessionIds.clear();
@@ -625,6 +644,9 @@ class QuestSession extends ChangeNotifier {
     }
 
     _run = run;
+    // The agent edits files now; index once afterwards instead of on
+    // every save.
+    _graph?.pause();
     notifyListeners();
     var hitLimit = false;
     var done = false;
@@ -641,6 +663,7 @@ class QuestSession extends ChangeNotifier {
       _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
     }
     _run = null;
+    _graph?.resume();
     notifyListeners();
 
     // An agent may have switched or created a branch.

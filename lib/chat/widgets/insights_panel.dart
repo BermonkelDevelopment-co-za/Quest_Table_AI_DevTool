@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../agents/status_line.dart';
+import '../../graph/graph_index.dart';
+import '../../graph/quest_graph.dart';
 import '../../theme/app_theme.dart';
 import '../agent_stats.dart';
 import '../chat_item.dart';
@@ -74,6 +76,15 @@ class InsightsPanel extends StatelessWidget {
           stats: [for (final tool in AgentTool.values) chat.stats(tool)],
           handovers: chat.handovers,
         ),
+        if (session.graph case final graph?) ...[
+          const _Divider(),
+          _GraphSection(
+            key: ValueKey(graph.root),
+            graph: graph,
+            projectDir: session.projectDir,
+            onOpen: session.openOutput,
+          ),
+        ],
         for (final tool in AgentTool.values) ...[
           const _Divider(),
           _AgentSection(
@@ -286,6 +297,131 @@ class _Meter extends StatelessWidget {
           value == null ? unknownHint : detail ?? '',
           style: TextStyle(fontSize: 11.5, color: quest.muted),
         ),
+      ],
+    );
+  }
+}
+
+/// Quest Graph: how up to date the project's index is, and a search box to
+/// try it. Results open the file.
+class _GraphSection extends StatefulWidget {
+  const _GraphSection({
+    required this.graph,
+    required this.projectDir,
+    required this.onOpen,
+    super.key,
+  });
+
+  final QuestGraph graph;
+  final String? projectDir;
+  final ValueChanged<String> onOpen;
+
+  @override
+  State<_GraphSection> createState() => _GraphSectionState();
+}
+
+class _GraphSectionState extends State<_GraphSection> {
+  final _query = TextEditingController();
+  List<SearchHit>? _hits;
+  String? _error;
+  int _searchId = 0;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String text) async {
+    final id = ++_searchId;
+    if (text.trim().isEmpty) {
+      setState(() => _hits = null);
+      return;
+    }
+    try {
+      final hits = await widget.graph.search(text, limit: 8);
+      if (mounted && id == _searchId) {
+        setState(() {
+          _hits = hits;
+          _error = null;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted && id == _searchId) setState(() => _error = '$error');
+    }
+  }
+
+  String _status() {
+    final graph = widget.graph;
+    if (graph.error != null) return 'Indexing failed: ${graph.error}';
+    final report = graph.lastReport;
+    if (report == null) return 'Indexing the project…';
+    final time = graph.updatedAt;
+    String two(int n) => n.toString().padLeft(2, '0');
+    final at = time == null
+        ? ''
+        : ' · updated ${two(time.hour)}:${two(time.minute)}';
+    return '${graph.isIndexing ? 'Updating… · ' : ''}'
+        '${report.files} files$at · ${report.milliseconds} ms'
+        '${report.skipped > 0 ? ' · ${report.skipped} skipped' : ''}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    final muted = TextStyle(fontSize: 12, color: quest.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionTitle('Quest Graph'),
+        Text(_status(), style: muted),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _query,
+          onChanged: _search,
+          style: const TextStyle(fontSize: 13.5),
+          decoration: InputDecoration(
+            isDense: true,
+            hintText: 'Search the project…',
+            prefixIcon: const Icon(Icons.search, size: 18),
+            prefixIconConstraints: const BoxConstraints(minWidth: 34),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        ),
+        if (_error case final error?)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(error, style: muted.copyWith(color: quest.removed)),
+          )
+        else if (_hits case final hits?) ...[
+          const SizedBox(height: 6),
+          if (hits.isEmpty) Text('No matches', style: muted),
+          for (final hit in hits)
+            InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () => widget.onOpen(hit.path),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      hit.path,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                    Text(
+                      hit.snippet.replaceAll(RegExp(r'\s+'), ' '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }

@@ -75,7 +75,7 @@ Reuses the existing continuation prompt and limit card. *Small to medium.*
 quest id, from/to, objective, `git status` and `git diff --stat`, files changed (already tracked as
 outputs), last STATUS and the last test result, into `HANDOFF.md`, then commits. *Medium.*
 
-**Step 4: Quest Graph foundation.** SQLite per project in `%LOCALAPPDATA%\QuestTable\graph\`, file
+**Step 4: Quest Graph foundation. DONE (2026-11-16).** SQLite per project in `%LOCALAPPDATA%\QuestTable\graph\`, file
 index with FTS5 search, incremental updates (size/mtime, 750 ms debounce, ignore build folders),
 indexing in an isolate. A search box in Insights to try it by hand. No agent access yet. *Medium.*
 

@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 09:59
+Last updated by: Claude Code — 2026-11-16 10:15
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -90,7 +90,18 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   objective, latest reply, STATUS, last test/analyze command (as the agent ran it, not re-run), changed files,
   branch, `git status --short`, `git diff HEAD --stat`; the same text goes into the continuation prompt.
   126 tests pass, Windows build works. Not yet seen on a real handover.
-  NEXT: Step 4, Quest Graph foundation (see the plan doc).
+- STEP 4 DONE: Quest Graph foundation (no agent access yet).
+  `lib/graph/graph_index.dart` (`GraphIndex`): SQLite (package `sqlite3` 3.x, SQLite bundled via native build hooks,
+  works in `flutter test`) with a `files` table and an FTS5 `file_text(path, content)` index; incremental `update(root)`
+  by size+mtime, removes deleted files, skips ignored dirs (`.git`, `.dart_tool`, `build`, `node_modules`…), binary
+  files, files > 512 KB; `search()` = every word as a prefix, bm25 with path weighted 5x; `ftsQuery()` neutralises
+  FTS5 syntax. `lib/graph/quest_graph.dart` (`QuestGraph`): per project, DB in `%LOCALAPPDATA%\QuestTable\graph  <folder>-<hash>.sqlite`, all SQLite work in `Isolate.run`, folder watcher with 750 ms debounce, `pause()`/`resume()`
+  around agent runs (wired in `QuestSession._runTool`); a follow-up scan never starts while paused. Session gets
+  `graphFactory` (null in tests/preview) and exposes `graph`; Insights has a Quest Graph section (status + search,
+  results open the file). Real benchmark (`QT_BENCH=... flutter test test/real/graph_benchmark_test.dart`):
+  quest_table 168 files 1.2 s first index / 87 ms unchanged / 9 ms search; racing_team_manager 143 files 1.6 s /
+  104 ms / 1 ms. 135 tests pass (twice), Windows build works. Not yet opened in the real Windows app.
+  NEXT: Step 5, Quest Graph for the agents (MCP server + measuring with the Step 1 metrics).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.

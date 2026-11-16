@@ -8,6 +8,7 @@ import 'chat/chat_controller.dart';
 import 'chat/chat_screen.dart';
 import 'chat/demo_conversation.dart';
 import 'chat/quest_session.dart';
+import 'graph/quest_graph.dart';
 import 'history/quest_store.dart';
 import 'roles/role_config.dart';
 import 'theme/app_theme.dart';
@@ -33,6 +34,17 @@ Future<void> main() async {
         chat: chat,
         roles: roles,
         store: _questStore(),
+        // Quest Graph: a local index per project, kept outside the project.
+        graphFactory: _preview
+            ? null
+            : (dir) => QuestGraph(
+                root: dir,
+                dbPath: QuestGraph.dbPathFor(
+                  dir,
+                  '${Platform.environment['LOCALAPPDATA'] ?? '.'}'
+                  '\\QuestTable\\graph',
+                ),
+              ),
         codexModels: codexModelsFromCache(_codexModelsCache()),
       )..startUsageMonitoring(),
     ),
