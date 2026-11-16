@@ -63,6 +63,13 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
 Nothing in progress. Not yet checked by clicking through the Windows app itself (only the tests and the build).
 
 ## Next steps (numbered, specific)
+- ⏰ REMINDER (Bernard asked to do this later, 2026-11-16): measure Quest Graph on a BIGGER project.
+  Run a few similar, vaguer quests on e.g. `C:\flutterapps\mzansi_mage` or `C:\flutterapps\pigeon_pedigree_pro`,
+  once with the Insights "uses it" switch ON and once OFF, and compare tool calls, new/cached/output tokens and
+  time per quest (Insights → This quest / agent breakdown). Use read-only access if nothing should change.
+  The opt-in test `test/real/real_graph_quest_test.dart` (QT_GRAPH_QUEST=1, add QT_GRAPH_OFF=1 for off) can be
+  pointed at another project. Check `/usage` first: each real Claude quest costs ~155k tokens (mostly cached).
+  Mention this reminder to Bernard at the start of the next session on Quest Table.
 - NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via
   OmniRoute, automatic handovers, analytics). Gap analysis and step order are in
   `docs/plans/optimization-suite-gap-analysis.md`. Nothing from it is built yet. Open questions for Bernard are in

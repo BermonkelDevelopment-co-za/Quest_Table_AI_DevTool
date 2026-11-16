@@ -79,7 +79,8 @@ outputs), last STATUS and the last test result, into `HANDOFF.md`, then commits.
 index with FTS5 search, incremental updates (size/mtime, 750 ms debounce, ignore build folders),
 indexing in an isolate. A search box in Insights to try it by hand. No agent access yet. *Medium.*
 
-**Step 5: Quest Graph for the agents. BUILT (2026-11-16); on/off comparison still to run.** A Dart MCP server (`quest_search`, `quest_context`,
+**Step 5: Quest Graph for the agents. BUILT (2026-11-16); on/off comparison on a bigger project still to
+run (reminder at the top of HANDOFF.md's next steps).** A Dart MCP server (`quest_search`, `quest_context`,
 `quest_changes` first) passed to each run; Dart import graph and top-level symbols for Dart files;
 then compare Step 1 metrics with Quest Graph on vs off on similar quests. *Medium to large.*
 
