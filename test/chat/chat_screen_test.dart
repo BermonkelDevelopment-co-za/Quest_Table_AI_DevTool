@@ -84,6 +84,8 @@ void main() {
 
     expect(find.text('quest_table'), findsOneWidget);
     expect(find.text('Preview · sample conversation'), findsOneWidget);
+    // The chat has started: the little wizard is on the prompt bar now.
+    expect(find.bySemanticsLabel('Little wizard'), findsOneWidget);
 
     // The sample already handed over, so no limit card is left.
     expect(find.text('Codex is out of usage'), findsNothing);

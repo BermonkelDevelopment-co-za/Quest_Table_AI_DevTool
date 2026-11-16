@@ -16,6 +16,7 @@ import 'widgets/composer.dart';
 import 'widgets/insights_panel.dart';
 import 'widgets/quest_sidebar.dart';
 import 'widgets/start_card.dart';
+import 'widgets/walking_wizard.dart';
 import 'widgets/limit_card.dart';
 import 'widgets/message_markdown.dart';
 import 'widgets/step_group_tile.dart';
@@ -186,9 +187,7 @@ class _ChatScreenState extends State<ChatScreen> {
             // Nothing asked yet (no project, or a new quest): the start card.
             // Otherwise the chat, reversed so it opens at the newest message
             // and stays there as new messages arrive.
-            child:
-                !_chat.items.any((item) => item is UserPrompt) &&
-                    !_session.isBusy
+            child: _showStartCard
                 ? StartCard(session: _session, onChooseFolder: _pickProject)
                 : ListView(
                     reverse: true,
@@ -233,6 +232,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     ),
                     const SizedBox(height: 10),
                   ],
+                  // Once the chat has started, the little wizard leaves the
+                  // start card and strolls along the top of the prompt bar.
+                  if (!_showStartCard)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Transform.translate(
+                        offset: const Offset(0, 9), // feet on the bar's edge
+                        child: const WalkingWizard(height: 40, jumpIn: true),
+                      ),
+                    ),
                   Composer(
                     session: _session,
                     enabled: hasProject,
@@ -297,6 +306,10 @@ class _ChatScreenState extends State<ChatScreen> {
     }
     return entries;
   }
+
+  /// Nothing asked yet (no project, or a new quest).
+  bool get _showStartCard =>
+      !_chat.items.any((item) => item is UserPrompt) && !_session.isBusy;
 
   /// A full-width column of at most [_columnWidth], centred in the window.
   /// The full width makes short entries (like a step row) start at the left

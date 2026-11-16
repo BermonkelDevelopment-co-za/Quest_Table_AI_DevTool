@@ -11,9 +11,13 @@ import 'package:flutter/widgets.dart';
 /// Stands still in widget tests (an endless animation never "settles") and
 /// when Windows asks for fewer animations.
 class WalkingWizard extends StatefulWidget {
-  const WalkingWizard({this.height = 56, super.key});
+  const WalkingWizard({this.height = 56, this.jumpIn = false, super.key});
 
   final double height;
+
+  /// Lands from above with a little bounce, as if he jumped down from the
+  /// start card onto the prompt bar.
+  final bool jumpIn;
 
   @override
   State<WalkingWizard> createState() => _WalkingWizardState();
@@ -43,6 +47,12 @@ class _WalkingWizardState extends State<WalkingWizard>
   Duration _stateStart = Duration.zero;
   Duration _idleFor = const Duration(seconds: 2);
   double _walked = 0;
+  bool _placed = false;
+
+  /// How far above his spot he is while landing (0 once landed).
+  double _drop = 0;
+  static const _jumpHeight = 140.0;
+  static const _jumpTime = Duration(milliseconds: 700);
 
   double get _width => widget.height * _walkCell.width / _walkCell.height;
 
@@ -50,6 +60,7 @@ class _WalkingWizardState extends State<WalkingWizard>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final still = _inTest || MediaQuery.disableAnimationsOf(context);
+    if (widget.jumpIn && !still && !_placed) _drop = _jumpHeight;
     if (still) {
       _ticker.stop();
     } else if (!_ticker.isActive) {
@@ -83,6 +94,18 @@ class _WalkingWizardState extends State<WalkingWizard>
     _last = now;
     if (_trackWidth <= 0) return;
     final maxX = max(0.0, _trackWidth - _width);
+    if (_drop > 0) {
+      // Falling, then a small bounce on landing.
+      final t = (now.inMicroseconds / _jumpTime.inMicroseconds).clamp(0.0, 1.0);
+      setState(() {
+        _drop = _jumpHeight * (1 - Curves.bounceOut.transform(t));
+        if (t >= 1) {
+          _drop = 0;
+          _stateStart = now;
+        }
+      });
+      return;
+    }
     setState(() {
       if (!_walking) {
         if (now - _stateStart < _idleFor) return;
@@ -127,6 +150,11 @@ class _WalkingWizardState extends State<WalkingWizard>
     return LayoutBuilder(
       builder: (context, constraints) {
         _trackWidth = constraints.maxWidth;
+        if (!_placed && _trackWidth > 0) {
+          // Lands in the middle of the bar.
+          if (widget.jumpIn) _x = max(0.0, (_trackWidth - _width) / 2);
+          _placed = true;
+        }
         return SizedBox(
           height: widget.height,
           width: double.infinity,
@@ -135,7 +163,7 @@ class _WalkingWizardState extends State<WalkingWizard>
             children: [
               Positioned(
                 left: _x.clamp(0, max(0.0, _trackWidth - _width)),
-                bottom: 0,
+                bottom: _drop,
                 child: SizedBox(
                   width: _walking ? _width : idleWidth,
                   height: widget.height,
