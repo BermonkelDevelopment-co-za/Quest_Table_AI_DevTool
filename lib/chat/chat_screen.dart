@@ -17,6 +17,7 @@ import 'quest_session.dart';
 import 'widgets/chat_entries.dart';
 import 'widgets/composer.dart';
 import 'widgets/insights_panel.dart';
+import 'widgets/plan_card.dart';
 import 'widgets/quest_sidebar.dart';
 import 'widgets/start_card.dart';
 import 'widgets/walking_wizard.dart';
@@ -220,6 +221,22 @@ class _ChatScreenState extends State<ChatScreen> {
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
                   children: [
+                    // The agent's step list while it works; slides away
+                    // when the run ends.
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 250),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 250),
+                        child: _session.isBusy && !_chat.plan.isEmpty
+                            ? Padding(
+                                key: const ValueKey('plan'),
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: PlanCard(plan: _chat.plan),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
+                    ),
                     if (BoardNote.visibleFor(_session)) ...[
                       BoardNote(session: _session),
                       const SizedBox(height: 10),

@@ -238,7 +238,10 @@ void main() {
     test('Claude access levels', () {
       final readOnly = claude(access: AccessLevel.readOnly);
       expect(readOnly, containsAllInOrder(['--permission-mode', 'default']));
-      expect(readOnly.last, 'Read,Glob,Grep');
+      expect(
+        readOnly.last,
+        'Read,Glob,Grep,TaskCreate,TaskUpdate,TaskList,ToolSearch',
+      );
 
       final full = claude(access: AccessLevel.fullAccess);
       expect(
@@ -344,7 +347,10 @@ void main() {
         questGraph: url,
         access: AccessLevel.readOnly,
       ).arguments;
-      expect(readOnly.last, 'Read,Glob,Grep,mcp__quest_graph');
+      expect(
+        readOnly.last,
+        'Read,Glob,Grep,TaskCreate,TaskUpdate,TaskList,ToolSearch,mcp__quest_graph',
+      );
     });
 
     test('Codex gets the server URL and the hint', () {

@@ -35,6 +35,7 @@ class CodexStreamParser {
     return switch (decoded['type']) {
       'thread.started' => _threadStarted(decoded),
       'item.started' => _itemStarted(_item(decoded)),
+      'item.updated' => _todoList(_item(decoded)),
       'item.completed' => _itemCompleted(_item(decoded)),
       'error' => _error(decoded),
       'turn.completed' => [_turnCompleted(decoded)],
@@ -55,8 +56,24 @@ class CodexStreamParser {
       switch (item['type']) {
         'command_execution' => [_commandToolUse(item)],
         'mcp_tool_call' => [_mcpToolUse(item)],
+        'todo_list' => _todoList(item),
         _ => const [],
       };
+
+  /// Codex's plan (`todo_list`, items of `{text, completed}`), as a tool use
+  /// the chat turns into its step list. Shape from the binary, not yet seen
+  /// in a captured run.
+  List<AgentEvent> _todoList(Map<String, dynamic> item) {
+    if (item['type'] != 'todo_list') return const [];
+    final items = item['items'];
+    return [
+      ToolUse(
+        id: _string(item['id']) ?? 'todo_list',
+        name: 'todo_list',
+        input: {'items': items is List ? items : const []},
+      ),
+    ];
+  }
 
   /// An MCP tool call, named like Claude's (`mcp__<server>__<tool>`) so both
   /// tools' calls count the same way. Field names (`server`, `tool`,
@@ -76,6 +93,8 @@ class CodexStreamParser {
   List<AgentEvent> _itemCompleted(Map<String, dynamic> item) {
     final id = _string(item['id']) ?? '';
     switch (item['type']) {
+      case 'todo_list':
+        return _todoList(item);
       case 'agent_message':
         final text = _string(item['text']);
         if (text == null || text.isEmpty) return const [];

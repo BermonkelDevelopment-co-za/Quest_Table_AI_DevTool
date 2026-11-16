@@ -634,7 +634,10 @@ void main() {
         quest.arguments,
         containsAllInOrder(['--model', 'claude-opus-5-5']),
       );
-      expect(quest.arguments.last, 'Read,Glob,Grep');
+      expect(
+        quest.arguments.last,
+        'Read,Glob,Grep,TaskCreate,TaskUpdate,TaskList,ToolSearch',
+      );
     });
   });
 

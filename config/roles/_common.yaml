@@ -11,6 +11,8 @@ shared_instructions: |
   So don't run the handoff skill ($handoff or /handoff), don't edit HANDOFF.md and don't commit,
   unless the task asks you to. This replaces any general rule to hand off before stopping.
   Never claim something was tested, built or verified unless you actually ran it.
+  For work with several steps, keep a short step list as you go (TaskCreate/TaskUpdate in Claude Code,
+  your plan in Codex) and tick steps off when done; Bernard sees it live.
   Your final line must be exactly one of:
     STATUS: DONE        - your part is finished and meets the criteria
     STATUS: NEEDS_FIX   - you found problems that must be fixed (list them in your reply)

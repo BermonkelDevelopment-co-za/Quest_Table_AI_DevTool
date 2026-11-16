@@ -69,9 +69,11 @@ class AgentCommand {
       AccessLevel.approveForMe => (tuning.permissionMode, tuning.allowedTools),
       AccessLevel.fullAccess => ('bypassPermissions', const <String>[]),
     };
-    // Quest Graph's tools are read-only, so they're allowed at every level.
+    // Quest Graph's tools are read-only, so they're allowed at every level;
+    // so is Claude Code's own step list (shown above the prompt bar).
     final allowed = [
       ...baseAllowed,
+      if (access != AccessLevel.fullAccess) ...planTools,
       if (questGraph != null && access != AccessLevel.fullAccess)
         'mcp__$questGraphServer',
     ];
@@ -203,6 +205,15 @@ class AgentCommand {
       ),
     ]);
   }
+
+  /// Claude Code's task-list tools (and ToolSearch, which loads them). They
+  /// only keep the agent's step list; nothing outside the session changes.
+  static const planTools = [
+    'TaskCreate',
+    'TaskUpdate',
+    'TaskList',
+    'ToolSearch',
+  ];
 
   /// The MCP server name both tools get for Quest Graph.
   static const questGraphServer = 'quest_graph';

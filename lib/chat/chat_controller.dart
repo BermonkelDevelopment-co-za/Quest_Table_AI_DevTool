@@ -5,6 +5,7 @@ import '../agents/status_line.dart';
 import '../roles/role_config.dart';
 import 'agent_stats.dart';
 import 'chat_item.dart';
+import 'plan.dart';
 import 'step_labels.dart';
 
 /// Holds the chat for one project and turns agent events into chat items.
@@ -33,6 +34,9 @@ class ChatController extends ChangeNotifier {
 
   bool _isRunning = false;
   bool get isRunning => _isRunning;
+
+  /// The running agent's own step list (empty when it keeps none).
+  final AgentPlan plan = AgentPlan();
 
   LimitNotice? _limitNotice;
   LimitNotice? get limitNotice => _limitNotice;
@@ -65,6 +69,7 @@ class ChatController extends ChangeNotifier {
   /// Empties the chat for a new or reopened quest. Usage stays: it belongs
   /// to the tools, not to a quest.
   void clear() {
+    plan.clear();
     _items.clear();
     _stats.clear();
     _handovers = 0;
@@ -76,6 +81,7 @@ class ChatController extends ChangeNotifier {
   /// After replaying a saved quest: nothing is running any more, and an old
   /// usage-limit notice is out of date.
   void finishReplay() {
+    plan.clear();
     _isRunning = false;
     _limitNotice = null;
     notifyListeners();
@@ -97,6 +103,7 @@ class ChatController extends ChangeNotifier {
   }
 
   void addPrompt(String text) {
+    plan.clear(); // a new message starts a new list
     _items.add(UserPrompt(text: text, agent: _activeAgent));
     notifyListeners();
   }
@@ -149,6 +156,10 @@ class ChatController extends ChangeNotifier {
         if (event.model != null) stats.model = event.model;
       case AssistantText(:final text):
         _items.add(AgentReply(speaker: speaker, text: text));
+      case ToolUse() when plan.use(event):
+        break; // the step list, shown above the prompt bar
+      case ToolResult() when plan.result(event):
+        break;
       case ToolUse():
         final step = AgentStep(event);
         _currentStepGroup(speaker).steps.add(step);
