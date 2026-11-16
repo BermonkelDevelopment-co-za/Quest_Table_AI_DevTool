@@ -153,6 +153,7 @@ class ChatController extends ChangeNotifier {
         final step = AgentStep(event);
         _currentStepGroup(speaker).steps.add(step);
         stats.toolCalls += 1;
+        if (event.name.startsWith('mcp__quest_graph')) stats.graphCalls += 1;
         for (final path in editedPaths(step)) {
           stats.outputs
             ..remove(path)

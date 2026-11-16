@@ -84,6 +84,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `lib/graph/`: Quest Graph. `graph_index.dart` (SQLite + FTS5 index of one project, incremental) and
   `quest_graph.dart` (background isolate, folder watcher, pause during agent runs). Index files live in
   `%LOCALAPPDATA%\QuestTable\graph\`, never in the project.
+  `mcp_server.dart`: Quest Graph as an MCP server over HTTP inside the app (127.0.0.1, secret path, read-only
+  tools quest_context / quest_search / quest_changes), passed to Codey's and Clyde's runs.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),

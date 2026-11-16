@@ -11,6 +11,7 @@ import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
+import '../graph/mcp_server.dart';
 import '../graph/quest_graph.dart';
 import '../handoff/git_tools.dart';
 import '../handoff/handoff_report.dart';
@@ -83,15 +84,30 @@ class QuestSession extends ChangeNotifier {
     _disposed = true;
     _usageTimer?.cancel();
     _graph?.dispose();
+    unawaited(_mcp?.close());
     super.dispose();
   }
 
   /// Creates Quest Graph per project; null keeps it off (tests, preview).
   final GraphFactory? graphFactory;
   QuestGraph? _graph;
+  QuestGraphMcpServer? _mcp;
 
   /// Quest Graph for the open project, or null when it's off.
   QuestGraph? get graph => _graph;
+
+  /// The address agents use to reach Quest Graph, once it's running.
+  Uri? get questGraphUrl => _mcp?.url;
+
+  final Map<AgentTool, bool> _questGraphOn = {};
+
+  /// Whether [tool]'s runs get Quest Graph (on unless switched off).
+  bool questGraphFor(AgentTool tool) => _questGraphOn[tool] ?? true;
+
+  void setQuestGraph(AgentTool tool, bool on) {
+    _questGraphOn[tool] = on;
+    notifyListeners();
+  }
 
   Future<void> refreshCodexUsage() async {
     if (chat.isPreview || _disposed || !_refreshingUsage.add(AgentTool.codex)) {
@@ -352,9 +368,15 @@ class QuestSession extends ChangeNotifier {
       current
         ?..removeListener(notifyListeners)
         ..dispose();
-      _graph = graphFactory?.call(dir)
+      unawaited(_mcp?.close());
+      _mcp = null;
+      final graph = _graph = graphFactory?.call(dir)
         ?..addListener(notifyListeners)
         ..start();
+      if (graph != null) {
+        final server = _mcp = QuestGraphMcpServer(graph: graph, git: _git);
+        unawaited(server.start().then((_) => notifyListeners()));
+      }
     }
     _projectDir = dir;
     if (!samePath(dir, _branchDir ?? '')) _branch = null;
@@ -624,6 +646,7 @@ class QuestSession extends ChangeNotifier {
         resumeSessionId: resumeId,
         settings: settingsFor(tool),
         access: _access,
+        questGraph: questGraphFor(tool) ? _mcp?.url : null,
       ),
       AgentTool.codex => AgentCommand.codex(
         executable: executable,
@@ -632,6 +655,7 @@ class QuestSession extends ChangeNotifier {
         resumeSessionId: resumeId,
         settings: settingsFor(tool),
         access: _access,
+        questGraph: questGraphFor(tool) ? _mcp?.url : null,
       ),
     };
 

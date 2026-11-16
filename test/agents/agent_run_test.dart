@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'dart:convert';
 import 'package:quest_table/agents/agent_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_event.dart';
@@ -312,5 +313,73 @@ void main() {
     final finished = (await run.events.toList()).last as RunFinished;
     expect(finished.durationMs, isNotNull);
     expect(finished.durationMs, greaterThanOrEqualTo(0));
+  });
+
+  group('Quest Graph in the commands', () {
+    final role = loadDeveloperRole();
+    final url = Uri.parse('http://127.0.0.1:5123/mcp/secret');
+
+    test('Claude gets an HTTP MCP config, the hint, and permission', () {
+      final args = AgentCommand.claude(
+        executable: 'claude.exe',
+        prompt: 'x',
+        role: role,
+        questGraph: url,
+      ).arguments;
+      final config = jsonDecode(args[args.indexOf('--mcp-config') + 1]) as Map;
+      expect(config, {
+        'mcpServers': {
+          'quest_graph': {'type': 'http', 'url': '$url'},
+        },
+      });
+      final system = args[args.indexOf('--append-system-prompt') + 1];
+      expect(system, contains('quest_context'));
+      expect(args.last.split(','), contains('mcp__quest_graph'));
+
+      // Read-only access still allows the read-only Quest Graph tools.
+      final readOnly = AgentCommand.claude(
+        executable: 'claude.exe',
+        prompt: 'x',
+        role: role,
+        questGraph: url,
+        access: AccessLevel.readOnly,
+      ).arguments;
+      expect(readOnly.last, 'Read,Glob,Grep,mcp__quest_graph');
+    });
+
+    test('Codex gets the server URL and the hint', () {
+      final args = AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'x',
+        role: role,
+        questGraph: url,
+      ).arguments;
+      expect(args, contains('mcp_servers.quest_graph.url="$url"'));
+      expect(args.last, contains('quest_context'));
+      final resumed = AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'x',
+        role: role,
+        questGraph: url,
+        resumeSessionId: 't1',
+      ).arguments;
+      expect(resumed, contains('mcp_servers.quest_graph.url="$url"'));
+    });
+
+    test('without Quest Graph nothing is added', () {
+      final claude = AgentCommand.claude(
+        executable: 'claude.exe',
+        prompt: 'x',
+        role: role,
+      ).arguments;
+      expect(claude, isNot(contains('--mcp-config')));
+      expect(claude.join(' '), isNot(contains('quest_graph')));
+      final codex = AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'x',
+        role: role,
+      ).arguments;
+      expect(codex.join(' '), isNot(contains('quest_graph')));
+    });
   });
 }

@@ -119,4 +119,21 @@ void main() {
       expect(parseCodexRetryAt('try again later'), isNull);
     });
   });
+
+  test('MCP tool calls become tool uses named like Claude\'s', () {
+    final events = parseLines([
+      '{"type":"item.started","item":{"id":"m1","type":"mcp_tool_call",'
+          '"server":"quest_graph","tool":"quest_context",'
+          '"arguments":{"task":"login"},"status":"in_progress"}}',
+      '{"type":"item.completed","item":{"id":"m1","type":"mcp_tool_call",'
+          '"server":"quest_graph","tool":"quest_context",'
+          '"result":{"content":[]},"status":"completed"}}',
+    ]);
+    final use = events.first as ToolUse;
+    expect(use.name, 'mcp__quest_graph__quest_context');
+    expect(use.input['task'], 'login');
+    final result = events.last as ToolResult;
+    expect(result.toolUseId, 'm1');
+    expect(result.isError, isFalse);
+  });
 }

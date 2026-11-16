@@ -39,15 +39,22 @@ class AgentCommand {
     String? resumeSessionId,
     AgentSettings settings = const AgentSettings(),
     AccessLevel access = AccessLevel.approveForMe,
+    Uri? questGraph,
   }) {
     final tuning = role.tuningFor(AgentTool.claude);
     // Read only: just the reading tools, and the default mode denies the rest
     // (nobody is there to approve). Full access: no permission checks.
-    final (String? mode, List<String> allowed) = switch (access) {
+    final (String? mode, List<String> baseAllowed) = switch (access) {
       AccessLevel.readOnly => ('default', const ['Read', 'Glob', 'Grep']),
       AccessLevel.approveForMe => (tuning.permissionMode, tuning.allowedTools),
       AccessLevel.fullAccess => ('bypassPermissions', const <String>[]),
     };
+    // Quest Graph's tools are read-only, so they're allowed at every level.
+    final allowed = [
+      ...baseAllowed,
+      if (questGraph != null && access != AccessLevel.fullAccess)
+        'mcp__$questGraphServer',
+    ];
     return AgentCommand(executable, [
       '-p',
       _safePrompt(prompt),
@@ -55,7 +62,18 @@ class AgentCommand {
       'stream-json',
       '--verbose',
       '--append-system-prompt',
-      role.instructionsFor(AgentTool.claude),
+      [
+        role.instructionsFor(AgentTool.claude),
+        if (questGraph != null) questGraphHint,
+      ].join('\n\n'),
+      if (questGraph != null) ...[
+        '--mcp-config',
+        jsonEncode({
+          'mcpServers': {
+            questGraphServer: {'type': 'http', 'url': '$questGraph'},
+          },
+        }),
+      ],
       if (settings.model?.id case final model?) ...['--model', model],
       if (settings.effort case final effort?) ...['--effort', effort],
       if (mode != null) ...['--permission-mode', mode],
@@ -79,6 +97,7 @@ class AgentCommand {
     String? resumeSessionId,
     AgentSettings settings = const AgentSettings(),
     AccessLevel access = AccessLevel.approveForMe,
+    Uri? questGraph,
   }) {
     final tuning = role.tuningFor(AgentTool.codex);
     final sandbox = switch (access) {
@@ -96,6 +115,10 @@ class AgentCommand {
       // -c works for both new and resumed runs (resume has no --sandbox).
       if (sandbox != null) ...['-c', 'sandbox_mode="$sandbox"'],
       if (effort != null) ...['-c', 'model_reasoning_effort="$effort"'],
+      if (questGraph != null) ...[
+        '-c',
+        'mcp_servers.$questGraphServer.url="$questGraph"',
+      ],
     ];
     if (resumeSessionId != null) {
       return AgentCommand(executable, [
@@ -109,9 +132,26 @@ class AgentCommand {
     return AgentCommand(executable, [
       'exec',
       ...options,
-      _safePrompt('${role.instructionsFor(AgentTool.codex)}\n\n---\n\n$prompt'),
+      _safePrompt(
+        [
+          role.instructionsFor(AgentTool.codex),
+          if (questGraph != null) questGraphHint,
+          '---',
+          prompt,
+        ].join('\n\n'),
+      ),
     ]);
   }
+
+  /// The MCP server name both tools get for Quest Graph.
+  static const questGraphServer = 'quest_graph';
+
+  /// Tells the agent Quest Graph is there and when to use it.
+  static const questGraphHint =
+      'Quest Graph (MCP server "quest_graph") indexes this project. Before '
+      'searching or listing files yourself, call its quest_context tool with '
+      'the task to find where to start, then read only the files you need. '
+      'Use quest_search for exact names and quest_changes for the git state.';
 
   /// Repeated at the end of every quest prompt: agents skip the STATUS rule
   /// when it only appears in the role instructions (seen with Claude).

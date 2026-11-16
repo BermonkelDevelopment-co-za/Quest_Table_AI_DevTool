@@ -22,6 +22,9 @@ class AgentStats {
   /// Tool calls (reads, edits, commands…).
   int toolCalls = 0;
 
+  /// Of those, calls to Quest Graph's MCP tools.
+  int graphCalls = 0;
+
   /// Time spent in runs.
   int durationMs = 0;
 

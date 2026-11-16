@@ -51,9 +51,26 @@ class CodexStreamParser {
   }
 
   /// A command shows up as soon as it starts, so the chat can show it running.
-  List<AgentEvent> _itemStarted(Map<String, dynamic> item) {
-    if (item['type'] != 'command_execution') return const [];
-    return [_commandToolUse(item)];
+  List<AgentEvent> _itemStarted(Map<String, dynamic> item) =>
+      switch (item['type']) {
+        'command_execution' => [_commandToolUse(item)],
+        'mcp_tool_call' => [_mcpToolUse(item)],
+        _ => const [],
+      };
+
+  /// An MCP tool call, named like Claude's (`mcp__<server>__<tool>`) so both
+  /// tools' calls count the same way. Field names (`server`, `tool`,
+  /// `arguments`, `result`, `error`) are from the binary, not yet seen in a
+  /// captured run.
+  ToolUse _mcpToolUse(Map<String, dynamic> item) {
+    final arguments = item['arguments'];
+    return ToolUse(
+      id: _string(item['id']) ?? '',
+      name:
+          'mcp__${_string(item['server']) ?? 'mcp'}__'
+          '${_string(item['tool']) ?? 'tool'}',
+      input: arguments is Map<String, dynamic> ? arguments : const {},
+    );
   }
 
   List<AgentEvent> _itemCompleted(Map<String, dynamic> item) {
@@ -73,6 +90,22 @@ class CodexStreamParser {
             isError:
                 (exitCode is num && exitCode != 0) ||
                 item['status'] == 'failed',
+          ),
+        ];
+      case 'mcp_tool_call':
+        final error = item['error'];
+        final result = item['result'];
+        return [
+          ToolResult(
+            toolUseId: id,
+            content: error != null
+                ? '$error'
+                : result is String
+                ? result
+                : result == null
+                ? ''
+                : jsonEncode(result),
+            isError: error != null || item['status'] == 'failed',
           ),
         ];
       case 'file_change':

@@ -80,6 +80,7 @@ class InsightsPanel extends StatelessWidget {
           const _Divider(),
           _GraphSection(
             key: ValueKey(graph.root),
+            session: session,
             graph: graph,
             projectDir: session.projectDir,
             onOpen: session.openOutput,
@@ -202,6 +203,7 @@ class _AgentSection extends StatelessWidget {
             '${formatCount(stats.cachedTokens)} cached · '
             '${formatCount(stats.outputTokens)} out · '
             '${formatDuration(stats.durationMs)}'
+            '${stats.graphCalls > 0 ? ' · ${stats.graphCalls} Quest Graph' : ''}'
             '${stats.failedRuns > 0 ? ' · ${stats.failedRuns} failed' : ''}',
             style: TextStyle(fontSize: 11.5, color: context.quest.muted),
           ),
@@ -306,12 +308,14 @@ class _Meter extends StatelessWidget {
 /// try it. Results open the file.
 class _GraphSection extends StatefulWidget {
   const _GraphSection({
+    required this.session,
     required this.graph,
     required this.projectDir,
     required this.onOpen,
     super.key,
   });
 
+  final QuestSession session;
   final QuestGraph graph;
   final String? projectDir;
   final ValueChanged<String> onOpen;
@@ -375,6 +379,24 @@ class _GraphSectionState extends State<_GraphSection> {
       children: [
         const _SectionTitle('Quest Graph'),
         Text(_status(), style: muted),
+        for (final tool in AgentTool.values)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${widget.session.chat.role.speaker(tool).name} uses it',
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+              Transform.scale(
+                scale: 0.75,
+                child: Switch(
+                  value: widget.session.questGraphFor(tool),
+                  onChanged: (on) => widget.session.setQuestGraph(tool, on),
+                ),
+              ),
+            ],
+          ),
         const SizedBox(height: 8),
         TextField(
           controller: _query,

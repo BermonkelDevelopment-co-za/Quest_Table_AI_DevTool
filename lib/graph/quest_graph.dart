@@ -127,6 +127,7 @@ class QuestGraph extends ChangeNotifier {
       _error = null;
     } on Object catch (error) {
       _error = '$error';
+      _dirty = true; // try again on the next change or resume
     } finally {
       _indexing = false;
       if (!_closed) notifyListeners();
@@ -140,6 +141,20 @@ class QuestGraph extends ChangeNotifier {
       final index = GraphIndex.open(dbPath);
       try {
         return index.search(query, limit: limit);
+      } finally {
+        index.close();
+      }
+    });
+  }
+
+  /// Ranked search where files may match only some of the words (for task
+  /// descriptions). In the background isolate.
+  Future<List<SearchHit>> searchAny(String task, {int limit = 8}) {
+    final dbPath = this.dbPath;
+    return Isolate.run(() {
+      final index = GraphIndex.open(dbPath);
+      try {
+        return index.searchAny(task, limit: limit);
       } finally {
         index.close();
       }

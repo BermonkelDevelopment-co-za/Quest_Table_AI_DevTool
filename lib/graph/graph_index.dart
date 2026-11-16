@@ -48,6 +48,10 @@ class GraphIndex {
   factory GraphIndex.open(String dbPath) {
     File(dbPath).parent.createSync(recursive: true);
     final db = sqlite3.open(dbPath);
+    // Searches and updates run in separate isolates with their own
+    // connections: wait for a lock instead of failing with "database is
+    // locked". Set first, so even the next statement waits.
+    db.execute('PRAGMA busy_timeout = 5000');
     db.execute('PRAGMA journal_mode = WAL');
     db.execute('''
       CREATE TABLE IF NOT EXISTS files (
@@ -159,8 +163,16 @@ class GraphIndex {
 
   /// Finds files whose path or content match every word of [query]
   /// (prefix matches, so "auth" finds "AuthService"), best first.
-  List<SearchHit> search(String query, {int limit = 10}) {
-    final match = ftsQuery(query);
+  List<SearchHit> search(String query, {int limit = 10}) =>
+      _search(ftsQuery(query), limit);
+
+  /// Like [search], but a file only needs to match some of the words:
+  /// for an agent's task description ("fix the login redirect after auth").
+  /// Files matching more words rank higher.
+  List<SearchHit> searchAny(String task, {int limit = 10}) =>
+      _search(ftsAnyQuery(task), limit);
+
+  List<SearchHit> _search(String? match, int limit) {
     if (match == null) return const [];
     final rows = _db.select(
       "SELECT path, snippet(file_text, 1, '«', '»', '…', 12) AS snip "
@@ -228,4 +240,26 @@ String? ftsQuery(String input) {
   ).allMatches(input).map((m) => m.group(0)!).toList();
   if (words.isEmpty) return null;
   return words.map((w) => '"$w"*').join(' ');
+}
+
+/// Common English words that would match almost every file.
+const _stopWords = {
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'can', 'do', 'does', //
+  'for', 'from', 'how', 'i', 'in', 'is', 'it', 'its', 'make', 'me', 'my',
+  'not', 'of', 'on', 'or', 'please', 'so', 'that', 'the', 'this', 'to',
+  'up', 'we', 'when', 'where', 'which', 'with', 'you', 'add', 'fix', 'use',
+  'should', 'after', 'before', 'into', 'new', 'all', 'some', 'there',
+};
+
+/// An FTS5 query where any meaningful word (3+ letters, not a stop word)
+/// may match. Null when nothing is left to search for.
+String? ftsAnyQuery(String task) {
+  final words = {
+    for (final m in RegExp(r'[\p{L}\p{N}_]+', unicode: true).allMatches(task))
+      if (m.group(0)!.length >= 3 &&
+          !_stopWords.contains(m.group(0)!.toLowerCase()))
+        m.group(0)!.toLowerCase(),
+  };
+  if (words.isEmpty) return null;
+  return words.map((w) => '"$w"*').join(' OR ');
 }

@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 10:15
+Last updated by: Claude Code — 2026-11-16 10:41
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -101,7 +101,22 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   results open the file). Real benchmark (`QT_BENCH=... flutter test test/real/graph_benchmark_test.dart`):
   quest_table 168 files 1.2 s first index / 87 ms unchanged / 9 ms search; racing_team_manager 143 files 1.6 s /
   104 ms / 1 ms. 135 tests pass (twice), Windows build works. Not yet opened in the real Windows app.
-  NEXT: Step 5, Quest Graph for the agents (MCP server + measuring with the Step 1 metrics).
+- STEP 5 DONE (measuring still to do): Quest Graph for the agents.
+  `lib/graph/mcp_server.dart` (`QuestGraphMcpServer`): MCP over streamable HTTP hosted INSIDE Quest Table (no extra
+  exe), 127.0.0.1 only, random 48-hex secret path, Origin check, POST only (GET 405), notifications 202. Tools (all
+  read-only): `quest_context(task)` (any-word ranked search via `GraphIndex.searchAny`/`ftsAnyQuery`, stop words
+  removed, plus `git status --short`), `quest_search(query)`, `quest_changes()`; output cut at 16,000 chars.
+  Started per project next to `QuestGraph` in `QuestSession._startFresh`; `questGraphUrl`, per-agent
+  `questGraphFor/setQuestGraph` (default on; switches in Insights). `AgentCommand`: Claude `--mcp-config` JSON
+  (`type: http`) + `mcp__quest_graph` in allowed tools (also in read-only) + hint in the system prompt; Codex
+  `-c mcp_servers.quest_graph.url="..."` + hint in the prompt. Metrics: `AgentStats.graphCalls`; the Codex parser now
+  maps `mcp_tool_call` items (field names from the binary, unverified). Fixed a real bug: concurrent search and index
+  isolates hit "database is locked" -> `PRAGMA busy_timeout = 5000` first; a failed update retries on the next trigger.
+  VERIFIED: real Claude CLI connects (`QT_MCP=1 flutter test test/real/mcp_connect_test.dart` -> quest_graph
+  "connected", 0 model tokens). NOT verified: Codex connecting (needs a Codex run, it costs usage); an agent actually
+  calling the tools in a real quest. 147 tests pass (6 full runs clean), Windows build works.
+  NEXT: run comparable quests with Quest Graph on vs off (Insights switches) and compare the Step 1 metrics;
+  then Step 6 (Ponytail, needs the source from Bernard).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.

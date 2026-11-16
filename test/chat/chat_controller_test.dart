@@ -304,4 +304,28 @@ void main() {
       expect(chat.handovers, 0);
     });
   });
+
+  test('Quest Graph calls are counted per tool', () {
+    final chat = ChatController()
+      ..applyEvent(
+        claude,
+        const ToolUse(
+          id: 'g1',
+          name: 'mcp__quest_graph__quest_context',
+          input: {'task': 'x'},
+        ),
+      )
+      ..applyEvent(claude, bash('b', 'ls'))
+      ..applyEvent(
+        codex,
+        const ToolUse(
+          id: 'g2',
+          name: 'mcp__quest_graph__quest_search',
+          input: {},
+        ),
+      );
+    expect(chat.stats(claude).graphCalls, 1);
+    expect(chat.stats(claude).toolCalls, 2);
+    expect(chat.stats(codex).graphCalls, 1);
+  });
 }
