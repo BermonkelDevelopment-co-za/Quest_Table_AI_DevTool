@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Codex — 2026-11-16 01:34 SAST
+Last updated by: Claude Code — 2026-11-16 09:22
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -63,6 +63,11 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
 Nothing in progress. Not yet checked by clicking through the Windows app itself (only the tests and the build).
 
 ## Next steps (numbered, specific)
+- NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via
+  OmniRoute, automatic handovers, analytics). Gap analysis and step order are in
+  `docs/plans/optimization-suite-gap-analysis.md`. Nothing from it is built yet. Open questions for Bernard are in
+  its section 3 (Ponytail and OmniRoute sources: neither is installed; keep CLuhan?). Proposed first step:
+  per-quest metrics, then automatic handover at 90%.
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.
