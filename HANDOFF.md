@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 14:10
+Last updated by: Claude Code — 2026-11-16 14:20
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -83,7 +83,7 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   CODEX NOT VERIFIED: one `codex exec` run with `lite` failed on the usage limit (resets 2026-11-20 21:58). Its
   rollout listed the Ponytail skills but had no "PONYTAIL MODE ACTIVE" text and no flag file was written, so the
   SessionStart hook probably does not run in `codex exec` (or its hooks aren't trusted yet). Retry after the
-  reset; if still missing, fallback = put the level's instruction in Codey's prompt (needs Bernard's OK).
+  reset; if still missing, fallback = put the level's instruction in Codey's prompt (Bernard APPROVED this, 2026-11-16: add a short level line, e.g. via `AgentCommand.codex`'s prompt/instructions, only when the hook really doesn't run; Off adds nothing).
   Then compare quests by level with the metrics.
 - NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via
   OmniRoute, automatic handovers, analytics). Gap analysis and step order are in
