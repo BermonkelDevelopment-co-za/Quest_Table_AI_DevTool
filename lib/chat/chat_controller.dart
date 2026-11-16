@@ -165,6 +165,7 @@ class ChatController extends ChangeNotifier {
         _currentStepGroup(speaker).steps.add(step);
         stats.toolCalls += 1;
         if (event.name.startsWith('mcp__quest_graph')) stats.graphCalls += 1;
+        if (editedPaths(step).isNotEmpty) stats.fileEdits += 1;
         for (final path in editedPaths(step)) {
           stats.outputs
             ..remove(path)

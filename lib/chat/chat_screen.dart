@@ -116,63 +116,70 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       body: DecoratedBox(
         decoration: BoxDecoration(gradient: context.quest.backdrop),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _Header(
-                projectName: _chat.isPreview
-                    ? 'quest_table'
-                    : _session.projectName ?? 'Choose a project',
-                chat: _chat,
-                onPickProject: _pickProject,
-                tab: _tab,
-                onTabChanged: _selectTab,
-                sidebarOpen: _sidebarOpen,
-                onToggleSidebar: () =>
-                    setState(() => _sidebarOpen = !_sidebarOpen),
-                insightsOpen: _insightsOpen,
-                onToggleInsights: () =>
-                    setState(() => _insightsOpen = !_insightsOpen),
-                terminalOpen: _terminalOpen,
-                onToggleTerminal: _toggleTerminal,
-              ),
-              Expanded(
-                // A stack keeps the ChatGPT page alive while you're in Quests,
-                // so switching back doesn't reload it.
-                child: IndexedStack(
-                  index: _tab.index,
-                  children: [
-                    Row(
-                      children: [
-                        QuestSidebar(
-                          session: _session,
-                          open: _sidebarOpen,
-                          onOpenProject: _pickProject,
-                        ),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: _questView(context, notice, hasProject),
-                              ),
-                              TerminalPanel(
-                                open: _terminalOpen,
-                                workingDirectory: _session.projectDir,
-                                onClose: () =>
-                                    setState(() => _terminalOpen = false),
-                                shellStarter: widget.shellStarter,
-                              ),
-                            ],
-                          ),
-                        ),
-                        InsightsPanel(session: _session, open: _insightsOpen),
-                      ],
-                    ),
-                    _chatGptOpened ? const ChatGptTab() : const SizedBox(),
-                  ],
+        child: Material(
+          type: MaterialType.transparency,
+          child: SafeArea(
+            child: Column(
+              children: [
+                _Header(
+                  projectName: _chat.isPreview
+                      ? 'quest_table'
+                      : _session.projectName ?? 'Choose a project',
+                  chat: _chat,
+                  onPickProject: _pickProject,
+                  tab: _tab,
+                  onTabChanged: _selectTab,
+                  sidebarOpen: _sidebarOpen,
+                  onToggleSidebar: () =>
+                      setState(() => _sidebarOpen = !_sidebarOpen),
+                  insightsOpen: _insightsOpen,
+                  onToggleInsights: () =>
+                      setState(() => _insightsOpen = !_insightsOpen),
+                  terminalOpen: _terminalOpen,
+                  onToggleTerminal: _toggleTerminal,
                 ),
-              ),
-            ],
+                Expanded(
+                  // A stack keeps the ChatGPT page alive while you're in Quests,
+                  // so switching back doesn't reload it.
+                  child: IndexedStack(
+                    index: _tab.index,
+                    children: [
+                      Row(
+                        children: [
+                          QuestSidebar(
+                            session: _session,
+                            open: _sidebarOpen,
+                            onOpenProject: _pickProject,
+                          ),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: _questView(
+                                    context,
+                                    notice,
+                                    hasProject,
+                                  ),
+                                ),
+                                TerminalPanel(
+                                  open: _terminalOpen,
+                                  workingDirectory: _session.projectDir,
+                                  onClose: () =>
+                                      setState(() => _terminalOpen = false),
+                                  shellStarter: widget.shellStarter,
+                                ),
+                              ],
+                            ),
+                          ),
+                          InsightsPanel(session: _session, open: _insightsOpen),
+                        ],
+                      ),
+                      _chatGptOpened ? const ChatGptTab() : const SizedBox(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -325,7 +332,13 @@ class _ChatScreenState extends State<ChatScreen> {
       }
     }
     if (_session.isBusy && _chat.items.isNotEmpty) {
-      entries.add(_WorkingLine(speaker: _chat.activeSpeaker));
+      entries.add(
+        _WorkingLine(
+          text: _session.runningCheck != null
+              ? 'Running `${_session.runningCheck}`…'
+              : '${_chat.activeSpeaker.name} is working…',
+        ),
+      );
     }
     return entries;
   }
@@ -370,11 +383,11 @@ class _ChatScreenState extends State<ChatScreen> {
   );
 }
 
-/// "Codey is working…" while a run is in progress.
+/// "Codey is working…" while a run is in progress, or the check running.
 class _WorkingLine extends StatelessWidget {
-  const _WorkingLine({required this.speaker});
+  const _WorkingLine({required this.text});
 
-  final Speaker speaker;
+  final String text;
 
   @override
   Widget build(BuildContext context) {
@@ -390,10 +403,7 @@ class _WorkingLine extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(
-          '${speaker.name} is working…',
-          style: TextStyle(fontSize: 13.5, color: quest.muted),
-        ),
+        Text(text, style: TextStyle(fontSize: 13.5, color: quest.muted)),
       ],
     );
   }

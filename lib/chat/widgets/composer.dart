@@ -154,50 +154,54 @@ class _ComposerState extends State<Composer> {
           ),
         ],
       ),
-      child: Column(
-        children: [
-          TextField(
-            controller: _controller,
-            focusNode: _focusNode,
-            minLines: 1,
-            maxLines: 8,
-            style: const TextStyle(fontSize: 15, height: 1.5),
-            decoration: InputDecoration.collapsed(
-              hintText:
-                  widget.hintText ??
-                  (manager
-                      ? 'Give ${_session.manager.short} a task for the board…'
-                      : 'Give ${speaker.name} a quest…'),
-              hintStyle: TextStyle(color: quest.muted),
+      // Above the gradient so the chips' hover highlights show.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          children: [
+            TextField(
+              controller: _controller,
+              focusNode: _focusNode,
+              minLines: 1,
+              maxLines: 8,
+              style: const TextStyle(fontSize: 15, height: 1.5),
+              decoration: InputDecoration.collapsed(
+                hintText:
+                    widget.hintText ??
+                    (manager
+                        ? 'Give ${_session.manager.short} a task for the board…'
+                        : 'Give ${speaker.name} a quest…'),
+                hintStyle: TextStyle(color: quest.muted),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              IconButton(
-                tooltip: 'Attach files',
-                visualDensity: VisualDensity.compact,
-                onPressed: widget.enabled && !_running && !manager
-                    ? _attach
-                    : null,
-                icon: const Icon(Icons.add, size: 22),
-              ),
-              const SizedBox(width: 2),
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    _staffMenu(role, agent),
-                    if (!manager) _accessMenu(),
-                  ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                IconButton(
+                  tooltip: 'Attach files',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: widget.enabled && !_running && !manager
+                      ? _attach
+                      : null,
+                  icon: const Icon(Icons.add, size: 22),
                 ),
-              ),
-              const SizedBox(width: 6),
-              if (!manager) ...[_modelMenu(agent), const SizedBox(width: 6)],
-              _sendButton(quest),
-            ],
-          ),
-        ],
+                const SizedBox(width: 2),
+                Expanded(
+                  child: Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      _staffMenu(role, agent),
+                      if (!manager) _accessMenu(),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (!manager) ...[_modelMenu(agent), const SizedBox(width: 6)],
+                _sendButton(quest),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

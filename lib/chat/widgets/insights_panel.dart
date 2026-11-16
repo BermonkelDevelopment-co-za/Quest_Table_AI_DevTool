@@ -38,7 +38,14 @@ class InsightsPanel extends StatelessWidget {
           minWidth: width,
           maxWidth: width,
           // Only built while open, so a closed panel costs nothing.
-          child: open ? _content(context) : const SizedBox(),
+          // A Material layer above the gradient, so hover and press
+          // highlights (InkWell) show instead of being painted under it.
+          child: open
+              ? Material(
+                  type: MaterialType.transparency,
+                  child: _content(context),
+                )
+              : const SizedBox(),
         ),
       ),
     );

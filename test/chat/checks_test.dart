@@ -16,15 +16,24 @@ final _developer = RoleConfig.parse(
   role: File('config/roles/developer.yaml').readAsStringSync(),
 );
 
-/// The Claude fixture, ending with STATUS: DONE.
-FakeProcess _claudeDone() => FakeProcess(
-  stdoutLines: [
-    for (final line in File(
-      'test/fixtures/claude_success.jsonl',
-    ).readAsLinesSync())
-      line.replaceFirst('"result":"hi"', '"result":"Done.\\nSTATUS: DONE"'),
-  ],
-);
+/// One file edit, as Claude Code streams it.
+const _writeLine =
+    '{"type":"assistant","message":{"role":"assistant","content":['
+    '{"type":"tool_use","id":"toolu_w1","name":"Write",'
+    '"input":{"file_path":"lib/button.dart","content":"x"}}]}}';
+
+/// The Claude fixture, ending with STATUS: DONE; [edits] adds a file edit.
+FakeProcess _claudeDone({bool edits = true}) {
+  final lines = File('test/fixtures/claude_success.jsonl').readAsLinesSync();
+  return FakeProcess(
+    stdoutLines: [
+      for (final (i, line) in lines.indexed) ...[
+        if (edits && i == lines.length - 1) _writeLine,
+        line.replaceFirst('"result":"hi"', '"result":"Done.\\nSTATUS: DONE"'),
+      ],
+    ],
+  );
+}
 
 CheckResult _result(String command, int exitCode) => CheckResult(
   command: command,
@@ -44,11 +53,14 @@ void main() {
     late List<String> ran;
     late QuestSession session;
 
-    void setUpSession(int Function(String command, int call) exitCodeFor) {
+    void setUpSession(
+      int Function(String command, int call) exitCodeFor, {
+      bool edits = true,
+    }) {
       starter = FakeStarter(
         (exe, args) => args.contains('/usage')
             ? FakeProcess.fixture('claude_usage_report.jsonl')
-            : _claudeDone(),
+            : _claudeDone(edits: edits),
       );
       ran = [];
       session =
@@ -77,6 +89,13 @@ void main() {
       for (final item in session.chat.items)
         if (item is SystemNote) item.text,
     ];
+
+    test('a plain answer that changed no files runs no checks', () async {
+      setUpSession((_, _) => 1, edits: false);
+      await session.send('whats 6 + 6');
+      expect(agentRuns(), 1);
+      expect(ran, isEmpty);
+    });
 
     test('all checks pass: one run, both checks noted', () async {
       setUpSession((_, _) => 0);

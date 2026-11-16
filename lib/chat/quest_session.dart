@@ -516,6 +516,12 @@ class QuestSession extends ChangeNotifier {
   bool get isBusy => _run != null || _checking;
   bool get isChecking => _checking;
 
+  /// The check running right now, e.g. `flutter test`.
+  String? runningCheck;
+
+  int get _fileEdits =>
+      AgentTool.values.fold(0, (sum, tool) => sum + chat.stats(tool).fileEdits);
+
   final CheckRunner _runCheck;
 
   /// The last quest Bernard sent, passed on when a handover happens.
@@ -707,7 +713,11 @@ class QuestSession extends ChangeNotifier {
     _lastQuest = quest;
     final tool = _chooseAgent(chat.activeAgent);
     if (tool == null) return null;
-    return _verify(await _runWithHandovers(tool, quest));
+    final editsBefore = _fileEdits;
+    final outcome = await _runWithHandovers(tool, quest);
+    // A plain answer changed nothing, so there's nothing to check.
+    if (_fileEdits == editsBefore) return outcome;
+    return _verify(outcome);
   }
 
   /// After STATUS: DONE, runs the role's `done_when` commands in the project
@@ -748,6 +758,8 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
     try {
       for (final command in checks) {
+        runningCheck = command;
+        notifyListeners();
         final result = await _runCheck(command, dir);
         final seconds = result.duration.inSeconds;
         if (result.passed) {
@@ -763,6 +775,7 @@ class QuestSession extends ChangeNotifier {
       return null;
     } finally {
       _checking = false;
+      runningCheck = null;
       notifyListeners();
     }
   }

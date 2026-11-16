@@ -23,6 +23,9 @@ class MessageMarkdown extends StatelessWidget {
     return MarkdownBody(
       data: text,
       selectable: true,
+      // Agents often put answers on separate lines without a blank line in
+      // between; keep those breaks instead of joining the lines.
+      softLineBreak: true,
       styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
         p: body,
         listBullet: body,

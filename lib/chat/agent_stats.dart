@@ -22,6 +22,9 @@ class AgentStats {
   /// Tool calls (reads, edits, commands…).
   int toolCalls = 0;
 
+  /// Tool calls that edited or created files (Edit, Write, Codex file changes).
+  int fileEdits = 0;
+
   /// Of those, calls to Quest Graph's MCP tools.
   int graphCalls = 0;
 
