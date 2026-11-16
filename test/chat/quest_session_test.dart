@@ -460,4 +460,42 @@ void main() {
       expect(quest.arguments.last, 'Read,Glob,Grep');
     });
   });
+
+  test('a reopened quest shows the same metrics', () async {
+    final store = MemoryQuestStore();
+    final session = QuestSession(
+      chat: ChatController(role: role),
+      roles: [role, legal],
+      locator: FakeLocator(),
+      starter: FakeStarter(realisticTools).start,
+      branchReader: (dir) async => 'main',
+      fileOpener: (path) async {},
+      store: store,
+    );
+    session
+      ..openProject(r'C:\flutterapps\demo')
+      ..chat.selectAgent(AgentTool.claude);
+    await session.send('Say hi');
+    await settle();
+    final before = session.chat.stats(AgentTool.claude);
+    final snapshot = (
+      before.runs,
+      before.totalTokens,
+      before.toolCalls,
+      before.durationMs,
+    );
+
+    session
+      ..openProject(r'C:\flutterapps\other')
+      ..openQuest(store.quests.single);
+
+    final after = session.chat.stats(AgentTool.claude);
+    expect((
+      after.runs,
+      after.totalTokens,
+      after.toolCalls,
+      after.durationMs,
+    ), snapshot);
+    expect(after.durationMs, 3246); // Claude's own figure from the capture
+  });
 }

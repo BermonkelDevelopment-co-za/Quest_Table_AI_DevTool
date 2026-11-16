@@ -67,6 +67,7 @@ class ChatController extends ChangeNotifier {
   void clear() {
     _items.clear();
     _stats.clear();
+    _handovers = 0;
     _limitNotice = null;
     _isRunning = false;
     notifyListeners();
@@ -121,9 +122,15 @@ class ChatController extends ChangeNotifier {
       ),
     );
     _activeAgent = to;
+    _handovers += 1;
     if (_limitNotice?.agent == from) _limitNotice = null;
     notifyListeners();
   }
+
+  int _handovers = 0;
+
+  /// Handovers in the current quest.
+  int get handovers => _handovers;
 
   void dismissLimitNotice() {
     _limitNotice = null;
@@ -145,6 +152,7 @@ class ChatController extends ChangeNotifier {
       case ToolUse():
         final step = AgentStep(event);
         _currentStepGroup(speaker).steps.add(step);
+        stats.toolCalls += 1;
         for (final path in editedPaths(step)) {
           stats.outputs
             ..remove(path)
@@ -170,7 +178,13 @@ class ChatController extends ChangeNotifier {
         _items.add(summary);
         stats
           ..runs += 1
+          ..failedRuns += event.isError ? 1 : 0
           ..totalTokens += event.usage.total
+          ..inputTokens += event.usage.inputTokens
+          ..cachedTokens +=
+              event.usage.cacheReadTokens + event.usage.cacheWriteTokens
+          ..outputTokens += event.usage.outputTokens
+          ..durationMs += event.durationMs ?? 0
           ..lastFailed = event.isError
           ..lastStatus = summary.status;
         if (event.contextWindow != null) {

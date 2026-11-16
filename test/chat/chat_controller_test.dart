@@ -254,4 +254,54 @@ void main() {
       expect(chat.stats(claude).contextTokens, isNull);
     });
   });
+
+  group('quest metrics', () {
+    RunFinished finished({bool error = false, int ms = 1000}) => RunFinished(
+      isError: error,
+      text: error ? 'limit' : 'STATUS: DONE',
+      usage: const TokenUsage(
+        inputTokens: 100,
+        outputTokens: 20,
+        cacheReadTokens: 300,
+        cacheWriteTokens: 50,
+      ),
+      durationMs: ms,
+    );
+
+    test('add up over runs, with tool calls, time and failures', () {
+      final chat = ChatController()
+        ..applyEvent(codex, bash('a', 'ls'))
+        ..applyEvent(codex, bash('b', 'flutter test'))
+        ..applyEvent(codex, finished(error: true, ms: 2000))
+        ..handOver(from: codex, to: claude, reason: 'limit')
+        ..applyEvent(claude, bash('c', 'flutter analyze'))
+        ..applyEvent(claude, finished(ms: 5000))
+        ..applyEvent(claude, finished(ms: 1500));
+
+      final codexStats = chat.stats(codex);
+      expect(codexStats.toolCalls, 2);
+      expect(codexStats.runs, 1);
+      expect(codexStats.failedRuns, 1);
+      expect(codexStats.durationMs, 2000);
+
+      final claudeStats = chat.stats(claude);
+      expect(claudeStats.runs, 2);
+      expect(claudeStats.failedRuns, 0);
+      expect(claudeStats.inputTokens, 200);
+      expect(claudeStats.cachedTokens, 700);
+      expect(claudeStats.outputTokens, 40);
+      expect(claudeStats.totalTokens, 940);
+      expect(claudeStats.durationMs, 6500);
+      expect(chat.handovers, 1);
+    });
+
+    test('a new quest starts from zero', () {
+      final chat = ChatController()
+        ..applyEvent(claude, finished())
+        ..handOver(from: codex, to: claude, reason: 'x')
+        ..clear();
+      expect(chat.stats(claude).runs, 0);
+      expect(chat.handovers, 0);
+    });
+  });
 }

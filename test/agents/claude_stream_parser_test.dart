@@ -137,4 +137,9 @@ void main() {
       expect(limit.resetsAt, isNull);
     });
   });
+
+  test('reads the run duration Claude reports', () {
+    final finished = parseFixture('claude_success.jsonl').last as RunFinished;
+    expect(finished.durationMs, 3246);
+  });
 }

@@ -69,6 +69,11 @@ class InsightsPanel extends StatelessWidget {
               session.branch ??
               (session.projectDir == null ? '–' : 'No git branch'),
         ),
+        const _Divider(),
+        _QuestSummary(
+          stats: [for (final tool in AgentTool.values) chat.stats(tool)],
+          handovers: chat.handovers,
+        ),
         for (final tool in AgentTool.values) ...[
           const _Divider(),
           _AgentSection(
@@ -176,8 +181,20 @@ class _AgentSection extends StatelessWidget {
           children: [
             Expanded(child: _Figure('Tokens', formatCount(stats.totalTokens))),
             Expanded(child: _Figure('Runs', '${stats.runs}')),
+            Expanded(child: _Figure('Tool calls', '${stats.toolCalls}')),
           ],
         ),
+        if (stats.runs > 0) ...[
+          const SizedBox(height: 4),
+          Text(
+            '${formatCount(stats.inputTokens)} new · '
+            '${formatCount(stats.cachedTokens)} cached · '
+            '${formatCount(stats.outputTokens)} out · '
+            '${formatDuration(stats.durationMs)}'
+            '${stats.failedRuns > 0 ? ' · ${stats.failedRuns} failed' : ''}',
+            style: TextStyle(fontSize: 11.5, color: context.quest.muted),
+          ),
+        ],
         const SizedBox(height: 14),
         Text(
           'Outputs',
@@ -268,6 +285,48 @@ class _Meter extends StatelessWidget {
         Text(
           value == null ? unknownHint : detail ?? '',
           style: TextStyle(fontSize: 11.5, color: quest.muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// Totals for the open quest, across both agents: the baseline for
+/// measuring optimizations such as Quest Graph later.
+class _QuestSummary extends StatelessWidget {
+  const _QuestSummary({required this.stats, required this.handovers});
+
+  final List<AgentStats> stats;
+  final int handovers;
+
+  @override
+  Widget build(BuildContext context) {
+    int sum(int Function(AgentStats s) pick) =>
+        stats.fold(0, (total, s) => total + pick(s));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _SectionTitle('This quest'),
+        Row(
+          children: [
+            Expanded(
+              child: _Figure('Tokens', formatCount(sum((s) => s.totalTokens))),
+            ),
+            Expanded(
+              child: _Figure('Tool calls', '${sum((s) => s.toolCalls)}'),
+            ),
+            Expanded(
+              child: _Figure('Time', formatDuration(sum((s) => s.durationMs))),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: _Figure('Runs', '${sum((s) => s.runs)}')),
+            Expanded(child: _Figure('Failed', '${sum((s) => s.failedRuns)}')),
+            Expanded(child: _Figure('Handovers', '$handovers')),
+          ],
         ),
       ],
     );
@@ -428,6 +487,16 @@ class _Divider extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 14),
     child: Divider(height: 1, color: context.quest.border),
   );
+}
+
+/// "0s", "42s", "3m 05s", "1h 02m".
+String formatDuration(int ms) {
+  final seconds = ms ~/ 1000;
+  String two(int n) => n.toString().padLeft(2, '0');
+  if (seconds < 60) return '${seconds}s';
+  final minutes = seconds ~/ 60;
+  if (minutes < 60) return '${minutes}m ${two(seconds % 60)}s';
+  return '${minutes ~/ 60}h ${two(minutes % 60)}m';
 }
 
 /// "950", "31.8k", "1M", "1.5M".

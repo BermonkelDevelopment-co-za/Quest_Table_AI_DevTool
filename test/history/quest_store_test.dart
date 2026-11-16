@@ -101,4 +101,17 @@ void main() {
       expect(store.quests.first.title, 'older');
     });
   });
+
+  test('run duration survives the quest log', () {
+    const event = RunFinished(
+      isError: false,
+      text: 'ok',
+      usage: TokenUsage.zero,
+      durationMs: 61000,
+    );
+    final back =
+        eventFromJson(jsonDecode(jsonEncode(eventToJson(event))))
+            as RunFinished;
+    expect(back.durationMs, 61000);
+  });
 }

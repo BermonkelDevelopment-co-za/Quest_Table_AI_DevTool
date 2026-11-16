@@ -79,6 +79,7 @@ class RunFinished extends AgentEvent {
     this.costUsd,
     this.sessionId,
     this.contextWindow,
+    this.durationMs,
   });
 
   final bool isError;
@@ -93,6 +94,21 @@ class RunFinished extends AgentEvent {
 
   /// The model's context window in tokens (Claude only).
   final int? contextWindow;
+
+  /// How long the run took. Claude reports it; otherwise the runner measures
+  /// wall-clock time.
+  final int? durationMs;
+
+  /// The same result with [durationMs] filled in.
+  RunFinished withDuration(int ms) => RunFinished(
+    isError: isError,
+    text: text,
+    usage: usage,
+    costUsd: costUsd,
+    sessionId: sessionId,
+    contextWindow: contextWindow,
+    durationMs: ms,
+  );
 }
 
 /// Token counts for a run.

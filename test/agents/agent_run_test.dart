@@ -299,4 +299,18 @@ void main() {
       expect(effortLabel('medium'), 'Medium');
     });
   });
+
+  test('runs without a reported duration get a measured one', () async {
+    final run = await AgentRun.start(
+      tool: AgentTool.codex,
+      command: const AgentCommand('x.exe', []),
+      workingDirectory: '.',
+      starter: FakeStarter(
+        (_, _) => FakeProcess.fixture('codex_usage_limit.jsonl', exitCode: 1),
+      ).start,
+    );
+    final finished = (await run.events.toList()).last as RunFinished;
+    expect(finished.durationMs, isNotNull);
+    expect(finished.durationMs, greaterThanOrEqualTo(0));
+  });
 }

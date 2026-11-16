@@ -63,7 +63,7 @@ commit `4ea38b3` (after Codex's latest handoffs). Nothing in this document is im
 
 Each step is small, lands with tests, and keeps the app working.
 
-**Step 1: Per-quest metrics (baseline).** Per quest: input/output tokens per agent, tool calls, run
+**Step 1: Per-quest metrics (baseline). DONE (2026-11-16).** Per quest: input/output tokens per agent, tool calls, run
 duration, handovers, final STATUS, whether checks passed. Stored in the quest log, shown in Insights.
 Needed to measure everything after it. *Small.*
 

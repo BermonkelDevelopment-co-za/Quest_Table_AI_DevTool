@@ -112,6 +112,9 @@ class ClaudeStreamParser {
     final cost = json['total_cost_usd'];
     return RunFinished(
       contextWindow: _contextWindow(json['modelUsage']),
+      durationMs: json['duration_ms'] is num
+          ? (json['duration_ms'] as num).toInt()
+          : null,
       isError: json['is_error'] == true,
       text: _string(json['result']) ?? '',
       usage: usage is Map<String, dynamic> ? _usage(usage) : TokenUsage.zero,

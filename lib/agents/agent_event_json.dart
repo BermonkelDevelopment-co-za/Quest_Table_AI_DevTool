@@ -44,6 +44,7 @@ Map<String, Object?> eventToJson(AgentEvent event) => switch (event) {
     'costUsd': event.costUsd,
     'sessionId': event.sessionId,
     'contextWindow': event.contextWindow,
+    'durationMs': event.durationMs,
   },
 };
 
@@ -104,6 +105,9 @@ AgentEvent? eventFromJson(Object? json) {
         costUsd: cost is num ? cost.toDouble() : null,
         sessionId: s('sessionId'),
         contextWindow: window is num ? window.toInt() : null,
+        durationMs: json['durationMs'] is num
+            ? (json['durationMs'] as num).toInt()
+            : null,
       );
   }
   return null;

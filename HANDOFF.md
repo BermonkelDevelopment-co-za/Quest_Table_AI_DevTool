@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 09:22
+Last updated by: Claude Code — 2026-11-16 09:31
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -68,6 +68,11 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   `docs/plans/optimization-suite-gap-analysis.md`. Nothing from it is built yet. Open questions for Bernard are in
   its section 3 (Ponytail and OmniRoute sources: neither is installed; keep CLuhan?). Proposed first step:
   per-quest metrics, then automatic handover at 90%.
+- STEP 1 DONE: per-quest metrics. `AgentStats` (per quest) now has new/cached/output tokens, tool calls, run
+  time and failed runs; `ChatController.handovers`; `RunFinished.durationMs` (Claude's `duration_ms`, otherwise
+  measured by `AgentRun`, saved in the quest log so reopened quests show the same numbers). Insights shows a
+  "This quest" summary plus a per-agent breakdown. 110 tests pass, Windows build works; not checked visually.
+  NEXT: Step 2, automatic handover at 90% (see the plan doc).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.

@@ -139,6 +139,7 @@ class AgentRun {
   final _events = StreamController<AgentEvent>();
   bool _finished = false;
   bool _stopped = false;
+  final _clock = Stopwatch()..start();
 
   Stream<AgentEvent> get events => _events.stream;
 
@@ -170,8 +171,16 @@ class AgentRun {
         .transform(const LineSplitter())
         .forEach((line) {
           for (final event in parse(line)) {
-            if (event is RunFinished) _finished = true;
-            _events.add(event);
+            if (event is RunFinished) {
+              _finished = true;
+              _events.add(
+                event.durationMs == null
+                    ? event.withDuration(_clock.elapsedMilliseconds)
+                    : event,
+              );
+            } else {
+              _events.add(event);
+            }
           }
         });
     final stderrDone = _process.stderr
@@ -194,6 +203,7 @@ class AgentRun {
               : _lastLines(stderr) ??
                     '${tool.label} exited with code $exitCode without a result.',
           usage: TokenUsage.zero,
+          durationMs: _clock.elapsedMilliseconds,
         ),
       );
     }
