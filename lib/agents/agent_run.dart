@@ -60,6 +60,7 @@ class AgentCommand {
     AccessLevel access = AccessLevel.approveForMe,
     Uri? questGraph,
   }) {
+    access = role.accessFor(access);
     final tuning = role.tuningFor(AgentTool.claude);
     // Read only: just the reading tools, and the default mode denies the rest
     // (nobody is there to approve). Full access: no permission checks.
@@ -124,6 +125,7 @@ class AgentCommand {
     Uri? questGraph,
     bool ponytailInstalled = false,
   }) {
+    access = role.accessFor(access);
     final tuning = role.tuningFor(AgentTool.codex);
     // shortcut: `codex exec` seemed not to run Ponytail's SessionStart hook
     // (2026-11-16, unverified: usage limit), so the level goes in the prompt.

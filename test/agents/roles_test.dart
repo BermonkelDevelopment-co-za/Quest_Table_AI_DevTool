@@ -44,4 +44,40 @@ void main() {
     );
     expect(codex.arguments, contains('sandbox_mode="read-only"'));
   });
+
+  test('Full access is ignored for the read-only Security Reviewer', () {
+    final security = _load('security.yaml');
+    expect(security.readOnly, isTrue);
+    final codex = AgentCommand.codex(
+      executable: 'codex.exe',
+      prompt: 'Review',
+      role: security,
+      access: AccessLevel.fullAccess,
+    ).arguments;
+    expect(
+      codex,
+      isNot(contains('--dangerously-bypass-approvals-and-sandbox')),
+    );
+    expect(codex, contains('sandbox_mode="read-only"'));
+    final claude = AgentCommand.claude(
+      executable: 'claude.exe',
+      prompt: 'Review',
+      role: security,
+      access: AccessLevel.fullAccess,
+    ).arguments;
+    expect(claude, isNot(contains('bypassPermissions')));
+
+    // Other roles still get Full access when it's picked.
+    final qa = _load('qa.yaml');
+    expect(qa.readOnly, isFalse);
+    expect(
+      AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'x',
+        role: qa,
+        access: AccessLevel.fullAccess,
+      ).arguments,
+      contains('--dangerously-bypass-approvals-and-sandbox'),
+    );
+  });
 }

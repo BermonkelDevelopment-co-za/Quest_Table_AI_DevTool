@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:yaml/yaml.dart';
 
+import '../agents/agent_settings.dart';
+
 import '../chat/chat_item.dart';
 
 /// How one tool plays a role: its permissions and extra instructions.
@@ -48,6 +50,7 @@ class RoleConfig {
     required this.tuning,
     this.personas = const {},
     this.switchAt = const {},
+    this.readOnly = false,
   });
 
   /// A role with no instructions or characters, for tests and fallbacks.
@@ -73,6 +76,16 @@ class RoleConfig {
   /// Usage % at which the app hands work from a tool to the other one
   /// (`switch_when: <tool>_usage_percent`).
   final Map<AgentTool, double> switchAt;
+
+  /// `read_only: true`: the role never gets Full access, even when it's
+  /// picked in the prompt bar (e.g. the Security Reviewer).
+  final bool readOnly;
+
+  /// The access a run of this role really gets.
+  AccessLevel accessFor(AccessLevel picked) =>
+      readOnly && picked == AccessLevel.fullAccess
+      ? AccessLevel.approveForMe
+      : picked;
 
   /// The handover threshold for [tool]; 90% unless the role sets another.
   double handoverAt(AgentTool tool) => switchAt[tool] ?? 90;
@@ -124,6 +137,7 @@ class RoleConfig {
       order: order.isEmpty ? AgentTool.values : order,
       sharedInstructions: _string(commonYaml['shared_instructions']) ?? '',
       responsibilities: _string(roleYaml['responsibilities']) ?? '',
+      readOnly: roleYaml['read_only'] == true,
       tuning: {
         for (final tool in AgentTool.values)
           if (tuningYaml[tool.name] != null)

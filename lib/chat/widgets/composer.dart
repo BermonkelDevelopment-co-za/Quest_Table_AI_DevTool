@@ -278,6 +278,14 @@ class _ComposerState extends State<Composer> {
   Widget _accessMenu() {
     final quest = context.quest;
     final current = _session.access;
+    // Read-only roles (the Security Reviewer) never get Full access.
+    if (_session.chat.role.readOnly && current == AccessLevel.fullAccess) {
+      return const _ChipButton(
+        tooltip: 'This role is read-only: it never gets Full access',
+        leading: Icon(Icons.lock_outline, size: 16),
+        label: 'Read-only role',
+      );
+    }
     return MenuAnchor(
       menuChildren: [
         Padding(

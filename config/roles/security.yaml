@@ -25,7 +25,8 @@ responsibilities: |
   End with STATUS: DONE (report complete), STATUS: NEEDS_FIX (High or Medium issues the Developer
   must fix) or STATUS: BLOCKED (needs Bernard's decision).
 
-# Read-only role: reports go in the reply, not in files.
+# Read-only role: reports go in the reply, not in files. Never gets Full access.
+read_only: true
 may_edit: []
 
 done_when:
