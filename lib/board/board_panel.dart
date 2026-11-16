@@ -41,6 +41,9 @@ class ManagerAvatar extends StatelessWidget {
         width: size,
         height: size,
         fit: BoxFit.cover,
+        // The source image is large; decode it at the size shown.
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context) * 1.5)
+            .round(),
         errorBuilder: (_, _, _) => fallback,
       ),
     );

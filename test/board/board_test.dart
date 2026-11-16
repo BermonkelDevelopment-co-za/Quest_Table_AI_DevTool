@@ -113,7 +113,8 @@ void main() {
       expect(manager.title, 'Branch Master');
       expect(manager.name, 'Merlin Merge');
       expect(manager.short, 'Merlin');
-      expect(manager.avatar, isNull);
+      expect(manager.avatar, 'assets/avatars/merlin.webp');
+      expect(File(manager.avatar!).existsSync(), isTrue);
       expect(BoardManager.parse('nothing: here').name, 'Branch Master');
     });
   });

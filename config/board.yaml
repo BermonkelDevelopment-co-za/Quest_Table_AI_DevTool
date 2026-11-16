@@ -4,6 +4,5 @@ manager:
   title: Branch Master
   name: Merlin Merge
   short: Merlin
-  # Add a drawn avatar here later, e.g. assets/avatars/merlin.webp.
-  # Without one, the app shows his initial in a circle.
-  avatar:
+  # Without an avatar the app shows his initial in a circle.
+  avatar: assets/avatars/merlin.webp
