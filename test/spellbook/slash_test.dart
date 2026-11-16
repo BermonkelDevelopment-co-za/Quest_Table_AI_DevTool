@@ -10,21 +10,24 @@ import 'package:quest_table/spellbook/spellbook.dart';
 import '../support/fake_process.dart';
 
 void main() {
-  test('"/word" finds spells by name or by any word of it', () {
+  test('"/word" finds spells by name or any word of it, any case', () {
     List<String> slashes(String text) => [
       for (final s in spellsFor(text)) s.slash,
     ];
-    expect(slashes('/'), ['new-flutter-app']);
-    expect(slashes('/new'), ['new-flutter-app']);
-    expect(slashes('/flutter'), ['new-flutter-app']);
-    expect(slashes('/new-flutter-app'), ['new-flutter-app']);
+    const conjure = ['castConjureFlutter'];
+    expect(slashes('/'), conjure);
+    expect(slashes('/cast'), conjure);
+    expect(slashes('/castConjureFlutter'), conjure);
+    expect(slashes('/castconjure'), conjure);
+    expect(slashes('/conjure'), conjure);
+    expect(slashes('/Flutter'), conjure);
     expect(slashes('/nothing'), isEmpty);
-    // Normal messages and "/usage"-style text with more words aren't spells.
-    expect(slashes('new flutter app'), isEmpty);
-    expect(slashes('/new please'), isEmpty);
+    // Normal messages and "/word" with more text after it aren't spells.
+    expect(slashes('cast conjure'), isEmpty);
+    expect(slashes('/castConjureFlutter please'), isEmpty);
   });
 
-  testWidgets('typing /new shows the spell above the bar; Enter casts it', (
+  testWidgets('typing /conj shows the spell above the bar; Enter casts it', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 900);
@@ -40,16 +43,16 @@ void main() {
     await tester.pumpAndSettle();
 
     final bar = find.byType(TextField).first;
-    await tester.enterText(bar, '/new');
+    await tester.enterText(bar, '/conj');
     await tester.pump();
-    expect(find.text('/new-flutter-app'), findsOneWidget);
+    expect(find.text('/castConjureFlutter'), findsOneWidget);
     expect(find.text('Enter · no usage'), findsOneWidget);
 
     await tester.tap(bar);
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    expect(find.text('New Flutter app'), findsOneWidget); // the dialog
-    expect(find.text('/new-flutter-app'), findsNothing); // bar cleared
+    expect(find.text('Conjure Flutter app'), findsOneWidget); // the dialog
+    expect(find.text('/castConjureFlutter'), findsNothing); // bar cleared
     expect(starter.started, isEmpty); // no agent, no usage
     expect(session.chat.items, isEmpty); // nothing sent to the chat
   });

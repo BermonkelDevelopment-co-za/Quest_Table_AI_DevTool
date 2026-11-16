@@ -18,7 +18,8 @@ class Spell {
     required this.cast,
   });
 
-  /// Typed after "/" in the prompt bar, e.g. `new-flutter-app`.
+  /// Typed after "/" in the prompt bar, e.g. `castConjureFlutter`. Every spell
+  /// starts with `cast`, so `/cast` lists them all.
   final String slash;
   final String label;
   final String description;
@@ -29,27 +30,33 @@ class Spell {
 /// Every spell, in menu order. Add new tools here.
 final spells = <Spell>[
   Spell(
-    slash: 'new-flutter-app',
-    label: 'New Flutter app',
+    slash: 'castConjureFlutter',
+    label: 'Conjure Flutter app',
     description: 'flutter create + git init, then open it',
     icon: Icons.add_box_outlined,
     cast: showNewFlutterAppDialog,
   ),
 ];
 
-/// The spells matching what's typed in the prompt bar ("/new" finds
-/// /new-flutter-app); empty unless the text is a single "/word".
+/// The spells matching what's typed in the prompt bar, ignoring case:
+/// the start of the name ("/castCon") or of any word in it ("/flutter",
+/// "/conjure"). Empty unless the text is a single "/word".
 List<Spell> spellsFor(String text) {
-  final match = RegExp(r'^/([a-z0-9-]*)$').firstMatch(text.trim());
+  final match = RegExp(r'^/([A-Za-z0-9-]*)$').firstMatch(text.trim());
   if (match == null) return const [];
-  final typed = match.group(1)!;
+  final typed = match.group(1)!.toLowerCase();
   return [
     for (final spell in spells)
-      if (spell.slash.startsWith(typed) ||
-          spell.slash.split('-').any((w) => w.startsWith(typed)))
+      if (spell.slash.toLowerCase().startsWith(typed) ||
+          _words(spell.slash).any((w) => w.startsWith(typed)))
         spell,
   ];
 }
+
+/// "castConjureFlutter" -> cast, conjure, flutter.
+Iterable<String> _words(String slash) => RegExp(
+  r'[A-Z]?[a-z0-9]+',
+).allMatches(slash).map((m) => m.group(0)!.toLowerCase());
 
 /// The Spellbook: tools that run fixed commands in the app itself, so no
 /// agent has to think (or spend tokens) on routine setup.
@@ -227,7 +234,7 @@ class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
         children: [
           Icon(Icons.auto_stories_outlined),
           SizedBox(width: 10),
-          Text('New Flutter app'),
+          Text('Conjure Flutter app'),
         ],
       ),
       content: SizedBox(
