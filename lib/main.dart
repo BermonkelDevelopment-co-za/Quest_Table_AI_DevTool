@@ -30,6 +30,11 @@ Future<void> main() async {
   final manager = BoardManager.parse(
     await rootBundle.loadString('config/board.yaml'),
   );
+  final hr = BoardManager.parse(
+    await rootBundle.loadString('config/hr.yaml'),
+    key: 'hr',
+    fallbackTitle: 'HR',
+  );
   final chat = ChatController(role: roles.first, isPreview: _preview);
   if (_preview) loadDemoConversation(chat);
 
@@ -48,6 +53,7 @@ Future<void> main() async {
                 ),
               ),
         manager: manager,
+        hr: hr,
         settingsStore: _preview
             ? MemorySettingsStore()
             : FileSettingsStore(

@@ -652,7 +652,7 @@ class BoardNote extends StatelessWidget {
     final dev = session.devRole;
     return board != null &&
         dev != null &&
-        !session.managerSelected &&
+        !session.officeSelected &&
         !session.boardNoteHidden &&
         !session.isBusy &&
         session.chat.role.name == dev.name &&

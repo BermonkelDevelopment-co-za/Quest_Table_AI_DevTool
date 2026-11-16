@@ -81,6 +81,7 @@ class _ComposerState extends State<Composer> {
     }
     if (!_canSend) return;
     // With the Branch Master picked, the bar adds a card instead.
+    if (_session.hrSelected) return; // Bertha only shows the staff cards
     _session.managerSelected ? _session.addCard(text) : widget.onSend(text);
     _controller.clear();
   }
@@ -151,7 +152,7 @@ class _ComposerState extends State<Composer> {
     final role = chat.role;
     final agent = chat.activeAgent;
     final speaker = role.speaker(agent);
-    final manager = _session.managerSelected;
+    final manager = _session.officeSelected;
     final matches = _running ? const <Spell>[] : spellsFor(_controller.text);
 
     return Column(
@@ -202,7 +203,10 @@ class _ComposerState extends State<Composer> {
               decoration: InputDecoration.collapsed(
                 hintText:
                     widget.hintText ??
-                    (manager
+                    (_session.hrSelected
+                        ? '${_session.hr!.short} keeps the staff files. Pick '
+                              'someone in the staff menu to give them a quest.'
+                        : manager
                         ? 'Give ${_session.manager.short} a task for the board…'
                         : 'Give ${speaker.name} a quest…'),
                 hintStyle: TextStyle(color: quest.muted),
@@ -265,12 +269,16 @@ class _ComposerState extends State<Composer> {
     final speaker = role.speaker(agent);
     final manager = _session.manager;
     final managerPicked = _session.managerSelected;
+    final hr = _session.hr;
+    final hrPicked = _session.hrSelected;
     final staffCount =
         _session.roles.fold<int>(0, (count, r) => count + r.order.length) +
-        (_session.boardAvailable ? 1 : 0);
+        (_session.boardAvailable ? 1 : 0) +
+        (hr != null ? 1 : 0);
     String label(RoleConfig r, AgentTool tool) =>
         '${r.speaker(tool).name} | ${r.name} | ${tool.label}';
     final managerLabel = '${manager.name} | ${manager.title} | Quest Table';
+    final hrLabel = hr == null ? '' : '${hr.name} | ${hr.title} | Quest Table';
     return MenuAnchor(
       menuChildren: [
         for (final option in _session.roles)
@@ -278,7 +286,10 @@ class _ComposerState extends State<Composer> {
             MenuItemButton(
               leadingIcon: SpeakerAvatar(option.speaker(tool), size: 26),
               trailingIcon:
-                  !managerPicked && option.name == role.name && tool == agent
+                  !managerPicked &&
+                      !hrPicked &&
+                      option.name == role.name &&
+                      tool == agent
                   ? const Icon(Icons.check, size: 18)
                   : null,
               onPressed: _running
@@ -297,16 +308,29 @@ class _ComposerState extends State<Composer> {
             child: Text(managerLabel),
           ),
         ],
+        if (hr != null)
+          MenuItemButton(
+            leadingIcon: ManagerAvatar(hr, size: 26),
+            trailingIcon: hrPicked ? const Icon(Icons.check, size: 18) : null,
+            onPressed: _running ? null : _session.selectHr,
+            child: Text(hrLabel),
+          ),
       ],
       builder: (context, controller, _) => _ChipButton(
         tooltip: 'Choose staff',
         onPressed: staffCount > 1 && !_running
             ? () => _toggle(controller)
             : null,
-        leading: managerPicked
+        leading: hrPicked
+            ? ManagerAvatar(hr!, size: 20)
+            : managerPicked
             ? ManagerAvatar(manager, size: 20)
             : SpeakerAvatar(speaker, size: 20),
-        label: managerPicked ? managerLabel : label(role, agent),
+        label: hrPicked
+            ? hrLabel
+            : managerPicked
+            ? managerLabel
+            : label(role, agent),
         showArrow: staffCount > 1,
       ),
     );

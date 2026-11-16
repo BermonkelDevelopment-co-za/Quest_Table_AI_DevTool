@@ -240,16 +240,24 @@ class BoardManager {
   final String short;
   final String? avatar;
 
-  static BoardManager parse(String yaml) {
+  /// Reads the character under [key] (`manager` in board.yaml, `hr` in
+  /// hr.yaml); [fallbackTitle] when the file has none.
+  static BoardManager parse(
+    String yaml, {
+    String key = 'manager',
+    String fallbackTitle = 'Branch Master',
+  }) {
     final doc = loadYaml(yaml);
-    final manager = doc is Map ? doc['manager'] : null;
-    if (manager is! Map) return const BoardManager();
+    final manager = doc is Map ? doc[key] : null;
+    if (manager is! Map) {
+      return BoardManager(title: fallbackTitle, name: fallbackTitle);
+    }
     String? text(String key) {
       final value = manager[key];
       return value is String && value.trim().isNotEmpty ? value.trim() : null;
     }
 
-    final title = text('title') ?? 'Branch Master';
+    final title = text('title') ?? fallbackTitle;
     return BoardManager(
       title: title,
       name: text('name') ?? title,

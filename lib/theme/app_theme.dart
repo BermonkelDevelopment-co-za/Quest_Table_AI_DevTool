@@ -45,7 +45,7 @@ class QuestColors extends ThemeExtension<QuestColors> {
 
   Color get violet => background == light.background
       ? const Color(0xFF843DDF)
-      : const Color(0xFFA56BFF);
+      : const Color(0xFFE58CFF); // pinker than the purple accent in dark
 
   static const light = QuestColors(
     background: Color(0xFFF4F8FF),
@@ -61,15 +61,17 @@ class QuestColors extends ThemeExtension<QuestColors> {
     warning: Color(0xFFB7791F),
   );
 
+  // Dark mode is wizard-hat purple: deep purple surfaces, a light purple
+  // accent.
   static const dark = QuestColors(
-    background: Color(0xFF061326),
-    surface: Color(0xFF0C203A),
-    border: Color(0xFF294B72),
-    muted: Color(0xFFAFC5E1),
-    accent: Color(0xFF21BEF4),
-    onAccent: Color(0xFF061326),
-    userBubble: Color(0xFF102E50),
-    codeBackground: Color(0xFF091B32),
+    background: Color(0xFF130A22),
+    surface: Color(0xFF1D1133),
+    border: Color(0xFF45306B),
+    muted: Color(0xFFC3B4DE),
+    accent: Color(0xFFB98CFF),
+    onAccent: Color(0xFF160B29),
+    userBubble: Color(0xFF2A1849),
+    codeBackground: Color(0xFF170D2A),
     added: Color(0xFF5FC48A),
     removed: Color(0xFFE57368),
     warning: Color(0xFFE0A84A),
@@ -98,7 +100,7 @@ ThemeData buildQuestTheme(Brightness brightness) {
         secondary: colors.violet,
         onSurface: brightness == Brightness.light
             ? const Color(0xFF081630)
-            : const Color(0xFFF3F7FF),
+            : const Color(0xFFF3EEFF),
         onSurfaceVariant: colors.muted,
         outline: colors.border,
       );

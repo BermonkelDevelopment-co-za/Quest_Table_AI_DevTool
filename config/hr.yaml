@@ -1,0 +1,10 @@
+# HR: the character who keeps the staff files (business cards of every
+# staff member, with how much usage each agent has left).
+# Not an agent: it never runs a model and uses no tokens.
+hr:
+  title: HR
+  name: Bertha
+  short: Bertha
+  # Add a drawn avatar later, e.g. assets/avatars/bertha.webp.
+  # Without one the app shows her initial in a circle.
+  avatar:

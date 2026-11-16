@@ -89,6 +89,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `lib/board/`: Merlin Merge (the Branch Master) and the dev team's task board. `board.dart` (cards, columns,
   Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTable\board\`, `BoardManager`
   from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
+- `lib/hr/hr_panel.dart`: Bertha (HR, `config/hr.yaml`, staff picker): panel above the bar with a business card per
+  staff member; agent cards show a ring of usage LEFT (100 - used) with the reset time. Not an agent.
 - `lib/spellbook/`: the Spellbook (book icon in the header): tools that run fixed commands in the app, no agent.
   `new_project.dart` (`NewProject`: Flutter = `flutter create --org … <name>`, React = `npx --yes create-vite@6 <name> --template react-ts|react` + `npm install`; then `git init`; name/org checks),
   `spellbook.dart` (menu + dialog; uses `QuestSession.commandRunner`, the same runner as the checks).
@@ -97,7 +99,7 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
   `support/fake_process.dart` (fake processes and locator), `fixtures/` (real captured CLI output,
   personal paths redacted), `real/` (opt-in real run)
-- `config/board.yaml`: the Branch Master's title, name, short name and avatar (asset)
+- `config/board.yaml`: the Branch Master's title, name, short name and avatar (asset); `config/hr.yaml`: Bertha (HR), same keys under `hr:`
 - `config/roles/`: role definitions, registered as assets in `pubspec.yaml`
   - `_common.yaml`: rules every role gets (stay in scope, honest results, `STATUS:` line)
   - `developer.yaml`: Developer role (Codey on Codex first, Clyde on Claude as backup)

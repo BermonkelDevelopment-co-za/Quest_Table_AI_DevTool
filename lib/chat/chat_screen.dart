@@ -8,6 +8,7 @@ import '../agents/status_line.dart';
 import '../board/board.dart';
 import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
+import '../hr/hr_panel.dart';
 import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
 import '../spellbook/spellbook.dart';
@@ -226,6 +227,11 @@ class _ChatScreenState extends State<ChatScreen> {
             open: _session.managerSelected,
             maxHeight: constraints.maxHeight - 360,
             onOpenProject: _chat.isPreview ? null : _pickProject,
+          ),
+          HrPanel(
+            session: _session,
+            open: _session.hrSelected,
+            maxHeight: constraints.maxHeight - 360,
           ),
           _windowCentered(
             _centered(

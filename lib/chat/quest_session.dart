@@ -45,6 +45,7 @@ class QuestSession extends ChangeNotifier {
     CodexUsageReader? codexUsageReader,
     this._boardStore,
     this.manager = const BoardManager(),
+    this.hr,
     CheckRunner? checkRunner,
     this.settingsStore,
   }) : _runCheck =
@@ -168,6 +169,23 @@ class QuestSession extends ChangeNotifier {
   void selectManager() {
     if (isBusy || !boardAvailable) return;
     managerSelected = true;
+    hrSelected = false;
+    notifyListeners();
+  }
+
+  /// HR (Bertha, from config/hr.yaml): the staff files. Null hides her.
+  final BoardManager? hr;
+
+  /// True while HR is picked: her staff cards are open above the bar.
+  bool hrSelected = false;
+
+  /// Merlin or Bertha is picked, not an agent: the bar sends nothing.
+  bool get officeSelected => managerSelected || hrSelected;
+
+  void selectHr() {
+    if (isBusy || hr == null) return;
+    hrSelected = true;
+    managerSelected = false;
     notifyListeners();
   }
 
@@ -201,6 +219,7 @@ class QuestSession extends ChangeNotifier {
       return;
     }
     managerSelected = false;
+    hrSelected = false;
     selectStaff(dev, tool);
     board.move(card, BoardColumn.inProgress);
     final outcome = await _send(card.prompt);
@@ -680,8 +699,9 @@ class QuestSession extends ChangeNotifier {
   /// Switches to another role, e.g. from the Developers to CLuhan.
   void selectStaff(RoleConfig next, AgentTool tool) {
     if (isBusy || !roles.contains(next) || !next.order.contains(tool)) return;
-    if (managerSelected) {
+    if (officeSelected) {
       managerSelected = false;
+      hrSelected = false;
       notifyListeners();
     }
     if (identical(next, role)) {

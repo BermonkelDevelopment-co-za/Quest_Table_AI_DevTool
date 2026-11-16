@@ -69,6 +69,7 @@ flutter:
   assets:
     - config/roles/
     - config/board.yaml
+    - config/hr.yaml
     - assets/avatars/
     - assets/wizard/
     - assets/spellbook/
