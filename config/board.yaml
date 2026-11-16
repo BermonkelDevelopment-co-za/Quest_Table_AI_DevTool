@@ -1,0 +1,9 @@
+# The Branch Master: the character who keeps the dev team's task board.
+# Not an agent: it never runs a model and uses no tokens.
+manager:
+  title: Branch Master
+  name: Merlin Merge
+  short: Merlin
+  # Add a drawn avatar here later, e.g. assets/avatars/merlin.webp.
+  # Without one, the app shows his initial in a circle.
+  avatar:

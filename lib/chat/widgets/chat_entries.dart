@@ -8,29 +8,45 @@ import 'speaker_avatar.dart';
 
 /// Bernard's prompt: a soft bubble on the right.
 class UserPromptBubble extends StatelessWidget {
-  const UserPromptBubble(this.prompt, {super.key});
+  const UserPromptBubble(this.prompt, {this.onSaveToBoard, super.key});
 
   final UserPrompt prompt;
+
+  /// Copies the prompt to the board's Ideas; null hides the button.
+  final VoidCallback? onSaveToBoard;
 
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          decoration: BoxDecoration(
-            color: quest.userBubble,
-            borderRadius: BorderRadius.circular(18),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        if (onSaveToBoard != null)
+          IconButton(
+            tooltip: 'Save to board (Ideas)',
+            visualDensity: VisualDensity.compact,
+            iconSize: 17,
+            color: quest.muted,
+            onPressed: onSaveToBoard,
+            icon: const Icon(Icons.bookmark_add_outlined),
           ),
-          child: SelectableText(
-            prompt.text,
-            style: const TextStyle(fontSize: 15, height: 1.5),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: quest.userBubble,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: SelectableText(
+                prompt.text,
+                style: const TextStyle(fontSize: 15, height: 1.5),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

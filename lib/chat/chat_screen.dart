@@ -2,6 +2,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../board/board.dart';
+import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
 import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
@@ -176,55 +178,68 @@ class _ChatScreenState extends State<ChatScreen> {
     LimitNotice? notice,
     bool hasProject,
   ) {
-    return Column(
-      children: [
-        Expanded(
-          // Reversed so the chat opens at the newest message and stays
-          // there as new messages arrive.
-          child: ListView(
-            reverse: true,
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            children: [
-              for (final entry in _entries(context).reversed)
-                _centered(
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: entry,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        _centered(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        children: [
+          Expanded(
+            // Reversed so the chat opens at the newest message and stays
+            // there as new messages arrive.
+            child: ListView(
+              reverse: true,
+              padding: const EdgeInsets.symmetric(vertical: 24),
               children: [
-                if (notice != null && !_session.isBusy) ...[
-                  LimitCard(
-                    notice: notice,
-                    from: _chat.role.speaker(notice.agent),
-                    to: _session.canHandOver(notice.agent)
-                        ? _chat.role.speaker(notice.agent.other)
-                        : null,
-                    onHandOver: _session.handOver,
-                    onDismiss: _chat.dismissLimitNotice,
+                for (final entry in _entries(context).reversed)
+                  _centered(
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: entry,
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                ],
-                Composer(
-                  session: _session,
-                  enabled: hasProject,
-                  hintText: hasProject
-                      ? null
-                      : 'Choose a project folder at the top first…',
-                  onSend: _session.send,
-                ),
               ],
             ),
           ),
-        ),
-      ],
+          // Slides up from behind the bar while the Branch Master is picked;
+          // the chat keeps at least ~200 px above it.
+          BoardPanel(
+            session: _session,
+            open: _session.managerSelected,
+            maxHeight: constraints.maxHeight - 360,
+          ),
+          _centered(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                children: [
+                  if (BoardNote.visibleFor(_session)) ...[
+                    BoardNote(session: _session),
+                    const SizedBox(height: 10),
+                  ],
+                  if (notice != null && !_session.isBusy) ...[
+                    LimitCard(
+                      notice: notice,
+                      from: _chat.role.speaker(notice.agent),
+                      to: _session.canHandOver(notice.agent)
+                          ? _chat.role.speaker(notice.agent.other)
+                          : null,
+                      onHandOver: _session.handOver,
+                      onDismiss: _chat.dismissLimitNotice,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  Composer(
+                    session: _session,
+                    enabled: hasProject,
+                    hintText: hasProject
+                        ? null
+                        : 'Choose a project folder at the top first…',
+                    onSend: _session.send,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -245,7 +260,15 @@ class _ChatScreenState extends State<ChatScreen> {
     for (final item in _chat.items) {
       switch (item) {
         case UserPrompt():
-          entries.add(UserPromptBubble(item));
+          entries.add(
+            UserPromptBubble(
+              item,
+              onSaveToBoard: _session.board == null
+                  ? null
+                  : () =>
+                        _session.addCard(item.text, column: BoardColumn.ideas),
+            ),
+          );
           lastSpeaker = null;
         case AgentReply():
           labelFor(item.speaker);

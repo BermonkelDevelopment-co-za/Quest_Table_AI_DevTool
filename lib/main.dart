@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'agents/agent_settings.dart';
+import 'board/board.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_screen.dart';
 import 'chat/demo_conversation.dart';
@@ -25,6 +26,9 @@ Future<void> main() async {
   final roles = [
     for (final file in _roleFiles) await RoleConfig.load(rootBundle, file),
   ];
+  final manager = BoardManager.parse(
+    await rootBundle.loadString('config/board.yaml'),
+  );
   final chat = ChatController(role: roles.first, isPreview: _preview);
   if (_preview) loadDemoConversation(chat);
 
@@ -34,6 +38,15 @@ Future<void> main() async {
         chat: chat,
         roles: roles,
         store: _questStore(),
+        boardStore: _preview
+            ? _previewBoards()
+            : FileBoardStore(
+                Directory(
+                  '${Platform.environment['LOCALAPPDATA'] ?? '.'}'
+                  '\\QuestTable\\board',
+                ),
+              ),
+        manager: manager,
         // Quest Graph: a local index per project, kept outside the project.
         graphFactory: _preview
             ? null
@@ -80,6 +93,24 @@ QuestStore _questStore() {
   }
   final localAppData = Platform.environment['LOCALAPPDATA'] ?? '.';
   return FileQuestStore(Directory('$localAppData\\QuestTable\\history'));
+}
+
+/// A few sample cards for the web preview's board.
+BoardStore _previewBoards() {
+  final store = MemoryBoardStore();
+  final board = store.load('preview');
+  board
+    ..add('Remember the last opened project', column: BoardColumn.ideas)
+    ..add(
+      'Save model and access settings across restarts',
+      text: 'Store them next to the quest history.',
+    )
+    ..add('Fix the login redirect after sign-in');
+  board.move(
+    board.add('Add a settings screen with a dark mode toggle'),
+    BoardColumn.done,
+  );
+  return store;
 }
 
 /// Codex's own list of models (`~/.codex/models_cache.json`), or null.

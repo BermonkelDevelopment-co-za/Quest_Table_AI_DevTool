@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../agents/agent_settings.dart';
+import '../../board/board_panel.dart';
 import '../../roles/role_config.dart';
 import '../../theme/app_theme.dart';
 import '../chat_item.dart';
@@ -70,7 +71,9 @@ class _ComposerState extends State<Composer> {
 
   void _send() {
     if (!_canSend) return;
-    widget.onSend(_controller.text.trim());
+    final text = _controller.text.trim();
+    // With the Branch Master picked, the bar adds a card instead.
+    _session.managerSelected ? _session.addCard(text) : widget.onSend(text);
     _controller.clear();
   }
 
@@ -135,6 +138,7 @@ class _ComposerState extends State<Composer> {
     final role = chat.role;
     final agent = chat.activeAgent;
     final speaker = role.speaker(agent);
+    final manager = _session.managerSelected;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
@@ -159,7 +163,11 @@ class _ComposerState extends State<Composer> {
             maxLines: 8,
             style: const TextStyle(fontSize: 15, height: 1.5),
             decoration: InputDecoration.collapsed(
-              hintText: widget.hintText ?? 'Give ${speaker.name} a quest…',
+              hintText:
+                  widget.hintText ??
+                  (manager
+                      ? 'Give ${_session.manager.short} a task for the board…'
+                      : 'Give ${speaker.name} a quest…'),
               hintStyle: TextStyle(color: quest.muted),
             ),
           ),
@@ -169,19 +177,23 @@ class _ComposerState extends State<Composer> {
               IconButton(
                 tooltip: 'Attach files',
                 visualDensity: VisualDensity.compact,
-                onPressed: widget.enabled && !_running ? _attach : null,
+                onPressed: widget.enabled && !_running && !manager
+                    ? _attach
+                    : null,
                 icon: const Icon(Icons.add, size: 22),
               ),
               const SizedBox(width: 2),
               Expanded(
                 child: Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [_staffMenu(role, agent), _accessMenu()],
+                  children: [
+                    _staffMenu(role, agent),
+                    if (!manager) _accessMenu(),
+                  ],
                 ),
               ),
               const SizedBox(width: 6),
-              _modelMenu(agent),
-              const SizedBox(width: 6),
+              if (!manager) ...[_modelMenu(agent), const SizedBox(width: 6)],
               _sendButton(quest),
             ],
           ),
@@ -213,19 +225,22 @@ class _ComposerState extends State<Composer> {
   /// One roster of every configured character, role and provider.
   Widget _staffMenu(RoleConfig role, AgentTool agent) {
     final speaker = role.speaker(agent);
-    final staffCount = _session.roles.fold<int>(
-      0,
-      (count, r) => count + r.order.length,
-    );
+    final manager = _session.manager;
+    final managerPicked = _session.managerSelected;
+    final staffCount =
+        _session.roles.fold<int>(0, (count, r) => count + r.order.length) +
+        (_session.boardAvailable ? 1 : 0);
     String label(RoleConfig r, AgentTool tool) =>
         '${r.speaker(tool).name} | ${r.name} | ${tool.label}';
+    final managerLabel = '${manager.name} | ${manager.title} | Quest Table';
     return MenuAnchor(
       menuChildren: [
         for (final option in _session.roles)
           for (final tool in option.order)
             MenuItemButton(
               leadingIcon: SpeakerAvatar(option.speaker(tool), size: 26),
-              trailingIcon: option.name == role.name && tool == agent
+              trailingIcon:
+                  !managerPicked && option.name == role.name && tool == agent
                   ? const Icon(Icons.check, size: 18)
                   : null,
               onPressed: _running
@@ -233,14 +248,27 @@ class _ComposerState extends State<Composer> {
                   : () => _session.selectStaff(option, tool),
               child: Text(label(option, tool)),
             ),
+        if (_session.boardAvailable) ...[
+          const Divider(height: 1),
+          MenuItemButton(
+            leadingIcon: ManagerAvatar(manager, size: 26),
+            trailingIcon: managerPicked
+                ? const Icon(Icons.check, size: 18)
+                : null,
+            onPressed: _running ? null : _session.selectManager,
+            child: Text(managerLabel),
+          ),
+        ],
       ],
       builder: (context, controller, _) => _ChipButton(
         tooltip: 'Choose staff',
         onPressed: staffCount > 1 && !_running
             ? () => _toggle(controller)
             : null,
-        leading: SpeakerAvatar(speaker, size: 20),
-        label: label(role, agent),
+        leading: managerPicked
+            ? ManagerAvatar(manager, size: 20)
+            : SpeakerAvatar(speaker, size: 20),
+        label: managerPicked ? managerLabel : label(role, agent),
         showArrow: staffCount > 1,
       ),
     );

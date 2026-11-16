@@ -12,6 +12,7 @@ import '../agents/codex/codex_usage.dart';
 import '../agents/ponytail.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
+import '../board/board.dart';
 import '../graph/graph_index.dart';
 import '../graph/mcp_server.dart';
 import '../graph/quest_graph.dart';
@@ -39,6 +40,8 @@ class QuestSession extends ChangeNotifier {
     this.store,
     List<ModelOption>? codexModels,
     CodexUsageReader? codexUsageReader,
+    this._boardStore,
+    this.manager = const BoardManager(),
   }) : codexModels = codexModels ?? codexModelsFromCache(null),
        roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
@@ -50,9 +53,98 @@ class QuestSession extends ChangeNotifier {
            (starter == null
                ? readCodexUsage
                : ((_, _) async => CodexUsage(null, null))),
-       _locator = locator ?? ToolLocator();
+       _locator = locator ?? ToolLocator() {
+    // The preview has no project folder, so it gets one sample board.
+    if (chat.isPreview) {
+      _board = _boardStore?.load('preview')?..addListener(notifyListeners);
+    }
+  }
 
   final ChatController chat;
+
+  /// The Branch Master and the dev team's board for the open project. Null
+  /// without a project or a board store (most tests).
+  final BoardManager manager;
+  final BoardStore? _boardStore;
+  Board? _board;
+  Board? get board => _board;
+
+  /// The role the board hands work to: the one with two agents (Developer).
+  RoleConfig? get devRole => roles.where((r) => r.order.length > 1).firstOrNull;
+
+  /// True while the Branch Master is picked in the staff menu: the board is
+  /// open and the prompt bar adds cards instead of starting quests.
+  bool managerSelected = false;
+
+  /// "Later" on the Branch Master's note hides it until the next run ends.
+  bool boardNoteHidden = false;
+
+  bool get boardAvailable => _boardStore != null && devRole != null;
+
+  void selectManager() {
+    if (isBusy || !boardAvailable) return;
+    managerSelected = true;
+    notifyListeners();
+  }
+
+  /// Adds a card to To do from the prompt bar: the first line is the title.
+  void addCard(String text, {BoardColumn column = BoardColumn.todo}) {
+    final board = _board;
+    final trimmed = text.trim();
+    if (board == null || trimmed.isEmpty) return;
+    final cut = trimmed.indexOf('\n');
+    board.add(
+      cut < 0 ? trimmed : trimmed.substring(0, cut),
+      text: cut < 0 ? '' : trimmed.substring(cut + 1),
+      column: column,
+    );
+  }
+
+  void hideBoardNote() {
+    boardNoteHidden = true;
+    notifyListeners();
+  }
+
+  /// Gives [card] to [tool] in the Developer role and runs it as a quest.
+  /// While another run is going, the card waits as "Queued".
+  Future<void> startCard(TaskCard card, AgentTool tool) async {
+    final board = _board;
+    final dev = devRole;
+    if (board == null || dev == null || !board.cards.contains(card)) return;
+    card.agent = tool;
+    if (isBusy) {
+      board.move(card, BoardColumn.todo, badge: TaskCard.queued);
+      return;
+    }
+    managerSelected = false;
+    selectStaff(dev, tool);
+    board.move(card, BoardColumn.inProgress);
+    final outcome = await _send(card.prompt);
+    card.questId = _questId;
+    if (board.cards.contains(card)) {
+      switch (outcome?.status) {
+        case RoleStatus.done:
+          board.move(card, BoardColumn.done);
+        case RoleStatus.needsFix:
+          board.move(card, BoardColumn.todo, badge: 'Needs fix');
+        case RoleStatus.blocked:
+          board.move(card, BoardColumn.todo, badge: 'Blocked');
+        case null:
+          board.move(card, BoardColumn.todo, badge: 'Not finished');
+      }
+    }
+    _afterRun();
+  }
+
+  /// After a run: show the note again and start the next queued card.
+  void _afterRun() {
+    boardNoteHidden = false;
+    notifyListeners();
+    final next = _board?.cards
+        .where((c) => c.badge == TaskCard.queued && c.agent != null)
+        .firstOrNull;
+    if (next != null && !isBusy) unawaited(startCard(next, next.agent!));
+  }
 
   /// The roles Bernard can switch between, e.g. Developer and Legal Advisor.
   final List<RoleConfig> roles;
@@ -411,6 +503,10 @@ class QuestSession extends ChangeNotifier {
         unawaited(server.start().then((_) => notifyListeners()));
       }
     }
+    if (_projectDir == null || !samePath(_projectDir!, dir)) {
+      _board?.removeListener(notifyListeners);
+      _board = _boardStore?.load(dir)?..addListener(notifyListeners);
+    }
     _projectDir = dir;
     if (!samePath(dir, _branchDir ?? '')) _branch = null;
     _sessionIds.clear();
@@ -478,6 +574,10 @@ class QuestSession extends ChangeNotifier {
   /// Switches to another role, e.g. from the Developers to CLuhan.
   void selectStaff(RoleConfig next, AgentTool tool) {
     if (isBusy || !roles.contains(next) || !next.order.contains(tool)) return;
+    if (managerSelected) {
+      managerSelected = false;
+      notifyListeners();
+    }
     if (identical(next, role)) {
       chat.selectAgent(tool);
     } else {
@@ -501,24 +601,31 @@ class QuestSession extends ChangeNotifier {
 
   Future<void> send(String quest) async {
     if (isBusy) return;
+    await _send(quest);
+    _afterRun();
+  }
+
+  /// Runs one message; the last run's outcome, or null when nothing ran.
+  Future<_RunOutcome?> _send(String quest) async {
+    if (isBusy) return null;
     chat.addPrompt(quest);
     if (chat.isPreview) {
       chat.addSystemNote(
         "This is the preview, so the quest wasn't sent to an agent.",
       );
-      return;
+      return null;
     }
     final dir = _projectDir;
     if (dir == null) {
       chat.addSystemNote('Choose a project folder first.');
-      return;
+      return null;
     }
     _startQuestIfNeeded(dir, quest);
     _record({'t': 'prompt', 'text': quest, 'agent': chat.activeAgent.name});
     _lastQuest = quest;
     final tool = _chooseAgent(chat.activeAgent);
-    if (tool == null) return;
-    await _runWithHandovers(tool, quest);
+    if (tool == null) return null;
+    return _runWithHandovers(tool, quest);
   }
 
   /// Whether [tool] is at or above the role's handover threshold. Unknown
@@ -564,27 +671,29 @@ class QuestSession extends ChangeNotifier {
 
   /// Runs [tool], then hands over automatically while the quest isn't done
   /// and the agent hit its limit or crossed the threshold during the run.
-  Future<void> _runWithHandovers(AgentTool tool, String prompt) async {
+  Future<_RunOutcome?> _runWithHandovers(AgentTool tool, String prompt) async {
     var current = tool;
     var nextPrompt = prompt;
     for (var hops = 0; ; hops++) {
       final outcome = await _runTool(current, nextPrompt);
-      if (outcome == null || !autoHandover || hops >= maxAutoHandovers) return;
+      if (outcome == null || !autoHandover || hops >= maxAutoHandovers) {
+        return outcome;
+      }
       // Finished, or still under the threshold: nothing to hand over now.
       // (A finished quest needs no continuation; the next message picks the
       // agent again before it runs.)
       if (!outcome.hitLimit && (outcome.done || !_atThreshold(current))) {
-        return;
+        return outcome;
       }
       final next = current.other;
-      if (!canHandOver(current) || _atThreshold(next)) return;
+      if (!canHandOver(current) || _atThreshold(next)) return outcome;
       final reason = outcome.hitLimit
           ? '${role.speaker(current).name} ran out of usage'
           : '${_usageText(current)}, over the '
                 '${role.handoverAt(current).round()}% limit';
       _recordHandover(from: current, to: next, reason: reason);
       final quest = _lastQuest;
-      if (quest == null) return;
+      if (quest == null) return outcome;
       final handoff = await _writeHandoff(
         from: current,
         to: next,
@@ -752,7 +861,7 @@ class QuestSession extends ChangeNotifier {
     _graph?.pause();
     notifyListeners();
     var hitLimit = false;
-    var done = false;
+    RoleStatus? status;
     await for (final event in run.events) {
       if (event is SessionStarted) _sessionIds[key] = event.sessionId;
       if (event is RateLimitStatus && event.isLimited) {
@@ -760,7 +869,7 @@ class QuestSession extends ChangeNotifier {
         chat.setUsagePercent(tool, 100);
       }
       if (event is RunFinished) {
-        done = !event.isError && parseStatusLine(event.text) == RoleStatus.done;
+        status = event.isError ? null : parseStatusLine(event.text);
       }
       chat.applyEvent(tool, event);
       _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
@@ -773,7 +882,7 @@ class QuestSession extends ChangeNotifier {
     unawaited(refreshBranch());
     // Awaited: the automatic handover decides on the fresh number.
     await _refreshUsageOf(tool);
-    return _RunOutcome(hitLimit: hitLimit, done: done);
+    return _RunOutcome(hitLimit: hitLimit, status: status);
   }
 
   /// Updates the Claude pill from `claude -p "/usage"` (no tokens used).
@@ -906,13 +1015,16 @@ String questTitle(String prompt) {
 
 /// How a run ended, for the automatic handover.
 class _RunOutcome {
-  const _RunOutcome({required this.hitLimit, required this.done});
+  const _RunOutcome({required this.hitLimit, required this.status});
 
   /// The tool reported that its usage limit was reached.
   final bool hitLimit;
 
+  /// The STATUS line of a run that finished without error, if any.
+  final RoleStatus? status;
+
   /// The run finished without error and ended with `STATUS: DONE`.
-  final bool done;
+  bool get done => status == RoleStatus.done;
 }
 
 /// Reads a folder's current git branch.

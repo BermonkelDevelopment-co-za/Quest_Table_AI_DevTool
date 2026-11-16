@@ -86,11 +86,15 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   `%LOCALAPPDATA%\QuestTable\graph\`, never in the project.
   `mcp_server.dart`: Quest Graph as an MCP server over HTTP inside the app (127.0.0.1, secret path, read-only
   tools quest_context / quest_search / quest_changes), passed to Codey's and Clyde's runs.
+- `lib/board/`: Merlin Merge (the Branch Master) and the dev team's task board. `board.dart` (cards, columns,
+  Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTableoard\`, `BoardManager`
+  from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
   `support/fake_process.dart` (fake processes and locator), `fixtures/` (real captured CLI output,
   personal paths redacted), `real/` (opt-in real run)
+- `config/board.yaml`: the Branch Master's title, name, short name and avatar (asset)
 - `config/roles/`: role definitions, registered as assets in `pubspec.yaml`
   - `_common.yaml`: rules every role gets (stay in scope, honest results, `STATUS:` line)
   - `developer.yaml`: Developer role (Codey on Codex first, Clyde on Claude as backup)

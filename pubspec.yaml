@@ -68,6 +68,7 @@ flutter:
   # and the characters' avatars.
   assets:
     - config/roles/
+    - config/board.yaml
     - assets/avatars/
     - assets/icons/
 
