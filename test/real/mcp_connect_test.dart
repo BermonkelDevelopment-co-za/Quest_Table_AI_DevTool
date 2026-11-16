@@ -58,6 +58,10 @@ void main() {
       );
       expect(init, contains('"name":"quest_graph"'));
       expect(init, contains('"status":"connected"'));
+      // The tools are offered to the model, not just connected.
+      expect(init, contains('"mcp__quest_graph__quest_context"'));
+      expect(init, contains('"mcp__quest_graph__quest_search"'));
+      expect(init, contains('"mcp__quest_graph__quest_changes"'));
     },
     skip: Platform.environment['QT_MCP'] == '1' ? false : 'Set QT_MCP=1',
     timeout: const Timeout(Duration(minutes: 2)),

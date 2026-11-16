@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 10:41
+Last updated by: Claude Code — 2026-11-16 10:44
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -115,6 +115,12 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   VERIFIED: real Claude CLI connects (`QT_MCP=1 flutter test test/real/mcp_connect_test.dart` -> quest_graph
   "connected", 0 model tokens). NOT verified: Codex connecting (needs a Codex run, it costs usage); an agent actually
   calling the tools in a real quest. 147 tests pass (6 full runs clean), Windows build works.
+  FIRST REAL QUEST (2026-11-16, `QT_GRAPH_QUEST=1 flutter test test/real/real_graph_quest_test.dart`, read-only,
+  Claude Sonnet default, question "where is automatic handover decided?"): correct answer, STATUS DONE, 3 tool calls
+  (Grep, Grep, Read), **0 Quest Graph calls**, 154.7k tokens (3.9k new, 149.6k cached, 1.2k out), 20 s. Claude IS
+  offered the tools (`mcp_connect_test` now checks `mcp__quest_graph__quest_*` in its tool list) but chose Grep.
+  Proposed fix (needs Bernard's OK): the app calls quest_context itself before the run and puts a short
+  "Relevant files" section in the prompt (spec 5.5), instead of relying on the agent to call it.
   NEXT: run comparable quests with Quest Graph on vs off (Insights switches) and compare the Step 1 metrics;
   then Step 6 (Ponytail, needs the source from Bernard).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
