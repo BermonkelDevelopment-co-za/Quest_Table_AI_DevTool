@@ -11,6 +11,7 @@ import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
+import '../graph/graph_index.dart';
 import '../graph/mcp_server.dart';
 import '../graph/quest_graph.dart';
 import '../handoff/git_tools.dart';
@@ -415,6 +416,9 @@ class QuestSession extends ChangeNotifier {
           _lastQuest = text;
         case 'note':
           chat.addSystemNote('${entry['text'] ?? ''}');
+        case 'graphContext':
+          final agent = tool('tool');
+          if (agent != null) chat.stats(agent).graphContexts += 1;
         case 'handover':
           final from = tool('from');
           final to = tool('to');
@@ -622,6 +626,30 @@ class QuestSession extends ChangeNotifier {
 
   void stop() => _run?.stop();
 
+  /// Files Quest Graph gives an agent up front, at most.
+  static const graphContextFiles = 6;
+
+  /// Adds Quest Graph's related files to [prompt] (spec 5.5): the app asks
+  /// the index itself instead of hoping the agent calls quest_context. Kept
+  /// small; unchanged when Quest Graph is off for [tool] or finds nothing.
+  Future<String> _withGraphContext(AgentTool tool, String prompt) async {
+    final graph = _graph;
+    if (graph == null || !questGraphFor(tool) || chat.isPreview) return prompt;
+    final List<SearchHit> hits;
+    try {
+      hits = await graph.searchAny(
+        _lastQuest ?? prompt,
+        limit: graphContextFiles,
+      );
+    } on Object {
+      return prompt; // the index is optional; never block a run on it
+    }
+    if (hits.isEmpty) return prompt;
+    chat.stats(tool).graphContexts += 1;
+    _record({'t': 'graphContext', 'tool': tool.name, 'files': hits.length});
+    return '$prompt\n\n${graphContextSection(hits)}';
+  }
+
   /// Runs one agent process; null when it couldn't start.
   Future<_RunOutcome?> _runTool(AgentTool tool, String prompt) async {
     final executable = switch (tool) {
@@ -638,10 +666,11 @@ class QuestSession extends ChangeNotifier {
 
     final key = (role.name, tool);
     final resumeId = _sessionIds[key];
+    final briefed = await _withGraphContext(tool, prompt);
     final command = switch (tool) {
       AgentTool.claude => AgentCommand.claude(
         executable: executable,
-        prompt: prompt,
+        prompt: briefed,
         role: role,
         resumeSessionId: resumeId,
         settings: settingsFor(tool),
@@ -650,7 +679,7 @@ class QuestSession extends ChangeNotifier {
       ),
       AgentTool.codex => AgentCommand.codex(
         executable: executable,
-        prompt: prompt,
+        prompt: briefed,
         role: role,
         resumeSessionId: resumeId,
         settings: settingsFor(tool),
@@ -797,6 +826,21 @@ String displayOutputPath(String path, {String? projectDir}) {
   return full.toLowerCase().startsWith(prefix.toLowerCase())
       ? full.substring(prefix.length).replaceAll('\\', '/')
       : full;
+}
+
+/// The "related files" section Quest Graph adds to a prompt.
+String graphContextSection(List<SearchHit> hits) {
+  String short(String snippet) {
+    final flat = snippet.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return flat.length <= 160 ? flat : '${flat.substring(0, 157)}…';
+  }
+
+  return [
+    'Quest Graph (a local index of this project) found these files related '
+        'to the quest. Start with them and read only what you need; use the '
+        'quest_graph tools to look further:',
+    for (final hit in hits) '- `${hit.path}`: ${short(hit.snippet)}',
+  ].join('\n');
 }
 
 /// A quest's title: the first line of its first prompt, shortened.

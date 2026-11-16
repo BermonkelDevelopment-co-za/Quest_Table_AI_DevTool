@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:quest_table/agents/agent_settings.dart';
 import 'package:quest_table/agents/codex/codex_usage.dart';
+import 'package:quest_table/graph/graph_index.dart';
+import 'package:quest_table/graph/quest_graph.dart';
 import 'package:quest_table/handoff/git_tools.dart';
 import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +36,10 @@ void main() {
 
   final opened = <String>[];
 
+  /// Lets background work (like the usage refresh) finish.
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 50));
+
   (QuestSession, FakeStarter) newSession({FakeLocator? locator}) {
     final starter = FakeStarter(realisticTools);
     final session = QuestSession(
@@ -50,6 +56,116 @@ void main() {
     );
     return (session, starter);
   }
+
+  group('Quest Graph context in the prompt', () {
+    late Directory project;
+    late Directory graphStore;
+
+    setUp(() {
+      project = Directory.systemTemp.createTempSync('qt_ctx_project_');
+      graphStore = Directory.systemTemp.createTempSync('qt_ctx_store_');
+      File('${project.path}/lib/login_screen.dart')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('class LoginScreen { void handleLogin() {} }');
+      File(
+        '${project.path}/lib/pigeons.dart',
+      ).writeAsStringSync('class PigeonRecord {}');
+    });
+
+    tearDown(() {
+      project.deleteSync(recursive: true);
+      graphStore.deleteSync(recursive: true);
+    });
+
+    (QuestSession, FakeStarter) withGraph({MemoryQuestStore? store}) {
+      final starter = FakeStarter(realisticTools);
+      final session = QuestSession(
+        chat: ChatController(role: role),
+        roles: [role, legal],
+        locator: FakeLocator(),
+        starter: starter.start,
+        branchReader: (dir) async => 'main',
+        codexUsageReader: (exe, thread) async => CodexUsage(null, null),
+        gitRunner: (dir, args) async => const GitResult(128, 'no'),
+        store: store,
+        graphFactory: (dir) => QuestGraph(
+          root: dir,
+          dbPath: QuestGraph.dbPathFor(dir, graphStore.path),
+        ),
+      );
+      addTearDown(session.dispose);
+      return (session, starter);
+    }
+
+    String claudePrompt(FakeStarter starter) => starter.started
+        .lastWhere(
+          (p) =>
+              p.executable == 'claude.exe' && !p.arguments.contains('/usage'),
+        )
+        .arguments[1];
+
+    test('the agent gets the related files up front', () async {
+      final (session, starter) = withGraph();
+      session
+        ..openProject(project.path)
+        ..chat.selectAgent(AgentTool.claude);
+      await session.graph!.refresh();
+
+      await session.send('Fix the login redirect');
+      await settle();
+
+      final prompt = claudePrompt(starter);
+      expect(prompt, startsWith('Fix the login redirect'));
+      expect(prompt, contains('Quest Graph (a local index of this project)'));
+      expect(prompt, contains('- `lib/login_screen.dart`:'));
+      expect(prompt, isNot(contains('pigeons.dart')));
+      expect(session.chat.stats(AgentTool.claude).graphContexts, 1);
+      // Bernard's own message in the chat stays as he typed it.
+      expect(
+        session.chat.items.whereType<UserPrompt>().single.text,
+        'Fix the login redirect',
+      );
+    });
+
+    test('nothing is added with Quest Graph off for that agent', () async {
+      final (session, starter) = withGraph();
+      session
+        ..openProject(project.path)
+        ..chat.selectAgent(AgentTool.claude)
+        ..setQuestGraph(AgentTool.claude, false);
+      await session.graph!.refresh();
+
+      await session.send('Fix the login redirect');
+      await settle();
+
+      expect(claudePrompt(starter), isNot(contains('Quest Graph')));
+      expect(session.chat.stats(AgentTool.claude).graphContexts, 0);
+    });
+
+    test('the count survives reopening the quest', () async {
+      final store = MemoryQuestStore();
+      final (session, _) = withGraph(store: store);
+      session
+        ..openProject(project.path)
+        ..chat.selectAgent(AgentTool.claude);
+      await session.graph!.refresh();
+      await session.send('Fix the login redirect');
+      await settle();
+
+      session.newQuest();
+      expect(session.chat.stats(AgentTool.claude).graphContexts, 0);
+      session.openQuest(store.quests.single);
+      expect(session.chat.stats(AgentTool.claude).graphContexts, 1);
+    });
+
+    test('the section stays short', () {
+      final section = graphContextSection([
+        SearchHit(path: 'lib/a.dart', snippet: 'x' * 500),
+      ]);
+      expect(section, contains('- `lib/a.dart`: ${'x' * 157}…'));
+      expect(section.length, lessThan(500));
+    });
+  });
 
   test(
     'a handover writes HANDOFF.md, commits, and briefs the next agent',
@@ -110,10 +226,6 @@ void main() {
       expect(clydePrompt, contains('- Why: Codey ran out of usage'));
     },
   );
-
-  /// Lets background work (like the usage refresh) finish.
-  Future<void> settle() =>
-      Future<void>.delayed(const Duration(milliseconds: 50));
 
   test('needs a project folder before sending', () async {
     final (session, starter) = newSession();

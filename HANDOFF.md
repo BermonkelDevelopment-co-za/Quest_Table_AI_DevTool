@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 10:44
+Last updated by: Claude Code — 2026-11-16 10:52
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -119,8 +119,13 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   Claude Sonnet default, question "where is automatic handover decided?"): correct answer, STATUS DONE, 3 tool calls
   (Grep, Grep, Read), **0 Quest Graph calls**, 154.7k tokens (3.9k new, 149.6k cached, 1.2k out), 20 s. Claude IS
   offered the tools (`mcp_connect_test` now checks `mcp__quest_graph__quest_*` in its tool list) but chose Grep.
-  Proposed fix (needs Bernard's OK): the app calls quest_context itself before the run and puts a short
-  "Relevant files" section in the prompt (spec 5.5), instead of relying on the agent to call it.
+  BUILT (approved): `QuestSession._withGraphContext()` asks Quest Graph (`searchAny` on the quest, max 6 files) before
+  every run and appends `graphContextSection()` (path + snippet <=160 chars each) to the agent's prompt; respects the
+  per-agent switch; never blocks a run on errors; counted as `AgentStats.graphContexts`, logged as a
+  `graphContext` entry and replayed. Same real quest again: correct, 3 tool calls, 155.1k tokens (3.9k new,
+  150.1k cached, 1.0k out), 19.8 s; first Grep went straight to quest_session.dart (before: searched all of lib/).
+  No measurable saving on this small task: ~150k of every run is Claude Code's fixed, cached start-up context and
+  exploration was only 3 calls either way. Measure next on a bigger project / vaguer task (switch on vs off).
   NEXT: run comparable quests with Quest Graph on vs off (Insights switches) and compare the Step 1 metrics;
   then Step 6 (Ponytail, needs the source from Bernard).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.

@@ -203,7 +203,8 @@ class _AgentSection extends StatelessWidget {
             '${formatCount(stats.cachedTokens)} cached · '
             '${formatCount(stats.outputTokens)} out · '
             '${formatDuration(stats.durationMs)}'
-            '${stats.graphCalls > 0 ? ' · ${stats.graphCalls} Quest Graph' : ''}'
+            '${stats.graphContexts > 0 ? ' · Quest Graph context ×${stats.graphContexts}' : ''}'
+            '${stats.graphCalls > 0 ? ' · ${stats.graphCalls} Quest Graph calls' : ''}'
             '${stats.failedRuns > 0 ? ' · ${stats.failedRuns} failed' : ''}',
             style: TextStyle(fontSize: 11.5, color: context.quest.muted),
           ),
