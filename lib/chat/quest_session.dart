@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter/foundation.dart';
 
 import '../agents/agent_event.dart';
@@ -76,6 +77,15 @@ class QuestSession extends ChangeNotifier {
     _restoreSettings();
   }
 
+  /// Light, dark, or following Windows (the default).
+  ThemeMode themeMode = ThemeMode.system;
+
+  void setThemeMode(ThemeMode mode) {
+    themeMode = mode;
+    _saveSettings();
+    notifyListeners();
+  }
+
   /// Where the choices below are kept between restarts; null keeps them in
   /// memory only (tests that don't care).
   final SettingsStore? settingsStore;
@@ -112,6 +122,9 @@ class QuestSession extends ChangeNotifier {
         .firstOrNull;
     if (access != null && access != AccessLevel.fullAccess) _access = access;
     if (saved['autoHandover'] case final bool on) autoHandover = on;
+    themeMode =
+        ThemeMode.values.where((m) => m.name == saved['theme']).firstOrNull ??
+        ThemeMode.system;
   }
 
   void _saveSettings() => settingsStore?.save({
@@ -126,6 +139,7 @@ class QuestSession extends ChangeNotifier {
     },
     'access': _access.name,
     'autoHandover': autoHandover,
+    'theme': themeMode.name,
   });
 
   final ChatController chat;

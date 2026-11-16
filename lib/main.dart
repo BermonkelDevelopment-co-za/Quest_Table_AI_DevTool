@@ -157,12 +157,17 @@ class QuestTableApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Quest Table',
-      debugShowCheckedModeBanner: false,
-      theme: buildQuestTheme(Brightness.light),
-      darkTheme: buildQuestTheme(Brightness.dark),
-      home: ChatScreen(session: session),
+    // Rebuilds when the light/dark choice changes.
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => MaterialApp(
+        title: 'Quest Table',
+        debugShowCheckedModeBanner: false,
+        theme: buildQuestTheme(Brightness.light),
+        darkTheme: buildQuestTheme(Brightness.dark),
+        themeMode: session.themeMode,
+        home: ChatScreen(session: session),
+      ),
     );
   }
 }

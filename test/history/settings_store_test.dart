@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_settings.dart';
 import 'package:quest_table/chat/chat_controller.dart';
@@ -28,7 +29,8 @@ void main() {
       ..setPonytail(AgentTool.codex, PonytailLevel.lite)
       ..setQuestGraph(AgentTool.codex, false)
       ..setAutoHandover(false)
-      ..setAccess(AccessLevel.readOnly);
+      ..setAccess(AccessLevel.readOnly)
+      ..setThemeMode(ThemeMode.dark);
 
     final again = _session(store);
     expect(again.settingsFor(AgentTool.claude).model?.id, 'claude-opus-5-5');
@@ -39,6 +41,7 @@ void main() {
     expect(again.questGraphFor(AgentTool.claude), isTrue);
     expect(again.autoHandover, isFalse);
     expect(again.access, AccessLevel.readOnly);
+    expect(again.themeMode, ThemeMode.dark);
   });
 
   test('Full access is never restored', () {

@@ -201,21 +201,23 @@ class _ChatScreenState extends State<ChatScreen> {
             // Nothing asked yet (no project, or a new quest): the start card.
             // Otherwise the chat, reversed so it opens at the newest message
             // and stays there as new messages arrive.
-            child: _showStartCard
-                ? StartCard(session: _session, onChooseFolder: _pickProject)
-                : ListView(
-                    reverse: true,
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    children: [
-                      for (final entry in _entries(context).reversed)
-                        _centered(
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            child: entry,
+            child: _windowCentered(
+              _showStartCard
+                  ? StartCard(session: _session, onChooseFolder: _pickProject)
+                  : ListView(
+                      reverse: true,
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      children: [
+                        for (final entry in _entries(context).reversed)
+                          _centered(
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 7),
+                              child: entry,
+                            ),
                           ),
-                        ),
-                    ],
-                  ),
+                      ],
+                    ),
+            ),
           ),
           // Slides up from behind the bar while the Branch Master is picked;
           // the chat keeps at least ~200 px above it.
@@ -356,9 +358,9 @@ class _ChatScreenState extends State<ChatScreen> {
     return entries;
   }
 
-  /// Keeps the prompt bar centred in the window instead of in the space
-  /// left between the side panels, so it doesn't jump sideways when a panel
-  /// opens. Never shifts it so far that it would slide under a panel.
+  /// Keeps the chat and the prompt bar centred in the window instead of in
+  /// the space left between the side panels, so they don't jump sideways
+  /// when a panel opens. Never shifts it so far that it would slide under a panel.
   Widget _windowCentered(Widget child) {
     final left = _sidebarOpen ? QuestSidebar.width : 0.0;
     final right = _insightsOpen ? InsightsPanel.width : 0.0;
@@ -541,6 +543,8 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
+          _ThemeButton(session: session),
+          const SizedBox(width: 4),
           SegmentedButton<_Tab>(
             showSelectedIcon: false,
             style: SegmentedButton.styleFrom(
@@ -672,6 +676,28 @@ class _UsagePill extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Switches between light and dark. Starts by following Windows; the choice
+/// is saved with the other settings.
+class _ThemeButton extends StatelessWidget {
+  const _ThemeButton({required this.session});
+
+  final QuestSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return IconButton(
+      tooltip: dark ? 'Light mode' : 'Dark mode',
+      onPressed: () =>
+          session.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
+      icon: Icon(
+        dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        size: 20,
       ),
     );
   }
