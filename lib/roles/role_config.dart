@@ -47,6 +47,7 @@ class RoleConfig {
     required this.responsibilities,
     required this.tuning,
     this.personas = const {},
+    this.switchAt = const {},
   });
 
   /// A role with no instructions or characters, for tests and fallbacks.
@@ -68,6 +69,13 @@ class RoleConfig {
 
   /// The character each tool plays in this role, e.g. Codey for Codex.
   final Map<AgentTool, Persona> personas;
+
+  /// Usage % at which the app hands work from a tool to the other one
+  /// (`switch_when: <tool>_usage_percent`).
+  final Map<AgentTool, double> switchAt;
+
+  /// The handover threshold for [tool]; 90% unless the role sets another.
+  double handoverAt(AgentTool tool) => switchAt[tool] ?? 90;
 
   ToolTuning tuningFor(AgentTool tool) => tuning[tool] ?? const ToolTuning();
 
@@ -104,6 +112,7 @@ class RoleConfig {
     final roleYaml = _map(loadYaml(role));
     final tuningYaml = _map(roleYaml['tuning']);
     final personasYaml = _map(roleYaml['personas']);
+    final switchYaml = _map(roleYaml['switch_when']);
 
     final order = [
       for (final name in _list(roleYaml['order']))
@@ -119,6 +128,11 @@ class RoleConfig {
         for (final tool in AgentTool.values)
           if (tuningYaml[tool.name] != null)
             tool: _tuning(_map(tuningYaml[tool.name])),
+      },
+      switchAt: {
+        for (final tool in AgentTool.values)
+          if (switchYaml['${tool.name}_usage_percent'] case final num percent)
+            tool: percent.toDouble(),
       },
       personas: {
         for (final tool in AgentTool.values)

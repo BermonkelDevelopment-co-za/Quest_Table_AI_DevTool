@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:quest_table/agents/agent_settings.dart';
+import 'package:quest_table/agents/codex/codex_usage.dart';
 import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/chat/chat_controller.dart';
@@ -40,6 +42,8 @@ void main() {
       starter: starter.start,
       branchReader: (dir) async => 'main',
       fileOpener: (path) async => opened.add(path),
+      // No real Codex app-server in tests: usage stays unknown.
+      codexUsageReader: (exe, thread) async => CodexUsage(null, null),
     );
     return (session, starter);
   }
@@ -103,32 +107,30 @@ void main() {
     expect(quests.last.arguments, contains('--resume'));
   });
 
-  test(
-    'Codex out of usage shows the card; handover continues with Claude',
-    () async {
-      final (session, starter) = newSession();
-      session.openProject(r'C:\flutterapps\demo');
-      expect(session.chat.activeAgent, AgentTool.codex);
+  test('without auto handover, Codex out of usage shows the card; '
+      'the card hands over to Claude', () async {
+    final (session, starter) = newSession();
+    session
+      ..autoHandover = false
+      ..openProject(r'C:\flutterapps\demo');
+    expect(session.chat.activeAgent, AgentTool.codex);
 
-      await session.send('Add a settings screen');
-      expect(session.chat.limitNotice?.agent, AgentTool.codex);
-      expect(session.chat.usagePercent(AgentTool.codex), 100);
+    await session.send('Add a settings screen');
+    expect(session.chat.limitNotice?.agent, AgentTool.codex);
+    await session.handOver();
+    await settle();
 
-      await session.handOver();
-      await settle();
-
-      expect(session.chat.activeAgent, AgentTool.claude);
-      expect(session.chat.limitNotice, isNull);
-      final claudeQuest = starter.started.lastWhere(
-        (p) => p.executable == 'claude.exe' && !p.arguments.contains('/usage'),
-      );
-      expect(
-        claudeQuest.arguments[1],
-        contains('taking over this quest from Codex'),
-      );
-      expect(claudeQuest.arguments[1], contains('Add a settings screen'));
-    },
-  );
+    expect(session.chat.activeAgent, AgentTool.claude);
+    expect(session.chat.limitNotice, isNull);
+    final claudeQuest = starter.started.lastWhere(
+      (p) => p.executable == 'claude.exe' && !p.arguments.contains('/usage'),
+    );
+    expect(
+      claudeQuest.arguments[1],
+      contains('taking over this quest from Codex'),
+    );
+    expect(claudeQuest.arguments[1], contains('Add a settings screen'));
+  });
 
   test('a missing tool is explained instead of failing silently', () async {
     final (session, starter) = newSession(
@@ -160,9 +162,9 @@ void main() {
 
     test('replies and handovers carry the characters', () async {
       final (session, _) = newSession();
-      session.openProject(r'C:lutterapps\demo');
+      session.openProject(r'C:\flutterapps\demo');
+      // Codey hits his limit; Clyde takes over automatically.
       await session.send('Add a settings screen');
-      await session.handOver();
       await settle();
 
       final handover = session.chat.items.whereType<HandoverNote>().single;
@@ -179,7 +181,7 @@ void main() {
       () async {
         final (session, starter) = newSession();
         session
-          ..openProject(r'C:lutterapps\demo')
+          ..openProject(r'C:\flutterapps\demo')
           ..selectRole(legal);
 
         expect(session.role.name, 'Legal Advisor');
@@ -211,7 +213,7 @@ void main() {
     test('CLuhan has no backup to hand over to', () async {
       final (session, starter) = newSession();
       session
-        ..openProject(r'C:lutterapps\demo')
+        ..openProject(r'C:\flutterapps\demo')
         ..selectRole(legal);
       expect(session.canHandOver(AgentTool.claude), isFalse);
 
@@ -227,7 +229,7 @@ void main() {
     test('each role keeps its own Claude session', () async {
       final (session, starter) = newSession();
       session
-        ..openProject(r'C:lutterapps\demo')
+        ..openProject(r'C:\flutterapps\demo')
         ..chat.selectAgent(AgentTool.claude);
       await session.send('As Clyde');
       session.selectRole(legal);
@@ -391,8 +393,8 @@ void main() {
     test('role switches and handovers are replayed', () async {
       final (session, _, store) = withStore();
       session.openProject(r'C:\flutterapps\demo');
-      await session.send('Add a settings screen'); // Codey hits the limit
-      await session.handOver(); // Clyde continues
+      // Codey hits the limit, Clyde continues automatically.
+      await session.send('Add a settings screen');
       await settle();
       session.selectRole(legal);
       final quest = store.quests.single;
@@ -497,5 +499,199 @@ void main() {
       after.durationMs,
     ), snapshot);
     expect(after.durationMs, 3246); // Claude's own figure from the capture
+  });
+
+  group('automatic handover at the usage threshold', () {
+    /// A Claude run whose reply ends with [text].
+    FakeProcess claudeReply(String text) => FakeProcess(
+      stdoutLines: [
+        '{"type":"system","subtype":"init","session_id":"s1"}',
+        jsonEncode({
+          'type': 'result',
+          'is_error': false,
+          'result': text,
+          'session_id': 's1',
+          'usage': {'input_tokens': 10, 'output_tokens': 5},
+        }),
+      ],
+    );
+
+    /// Claude's `/usage` report at [percent].
+    FakeProcess claudeUsage(int percent) => FakeProcess(
+      stdoutLines: [
+        jsonEncode({
+          'type': 'result',
+          'is_error': false,
+          'result': 'Current session: $percent% used · resets Nov 16, 1:39am',
+        }),
+      ],
+    );
+
+    /// A session where Claude's usage reads [claudePercent] and Codex's
+    /// [codexPercent]; Claude replies with [claudeText], Codex hits its limit.
+    (QuestSession, FakeStarter) build({
+      required int claudePercent,
+      required int codexPercent,
+      String claudeText = 'Working on it.',
+    }) {
+      final starter = FakeStarter((exe, args) {
+        if (args.contains('/usage')) return claudeUsage(claudePercent);
+        return exe == 'claude.exe'
+            ? claudeReply(claudeText)
+            : FakeProcess.fixture('codex_usage_limit.jsonl', exitCode: 1);
+      });
+      final session = QuestSession(
+        chat: ChatController(role: role),
+        roles: [role, legal],
+        locator: FakeLocator(),
+        starter: starter.start,
+        branchReader: (dir) async => 'main',
+        fileOpener: (path) async {},
+        codexUsageReader: (exe, thread) async =>
+            CodexUsage(codexPercent.toDouble(), null),
+      );
+      return (session, starter);
+    }
+
+    List<StartedProcess> quests(FakeStarter starter) => [
+      for (final p in starter.started)
+        if (!p.arguments.contains('/usage')) p,
+    ];
+
+    /// Opens the project and checks both tools' usage, as the app does at
+    /// start-up and every two minutes.
+    Future<QuestSession> opened(QuestSession session) async {
+      session.openProject(r'C:\flutterapps\demo');
+      await settle();
+      await session.refreshUsage();
+      return session;
+    }
+
+    test('the threshold comes from the role file (90 by default)', () {
+      expect(role.handoverAt(AgentTool.codex), 90);
+      expect(role.handoverAt(AgentTool.claude), 90);
+      expect(legal.handoverAt(AgentTool.claude), 90);
+    });
+
+    test('an agent at the threshold hands over before the run', () async {
+      final (session, starter) = build(claudePercent: 20, codexPercent: 95);
+      await opened(session);
+      expect(session.chat.activeAgent, AgentTool.codex);
+
+      await session.send('Add a settings screen');
+      await settle();
+
+      final handover = session.chat.items.whereType<HandoverNote>().single;
+      expect(handover.from.name, 'Codey');
+      expect(handover.to.name, 'Clyde');
+      expect(handover.reason, contains('Codey is at 95%'));
+      expect(quests(starter).map((p) => p.executable), ['claude.exe']);
+      // The original quest, not a continuation: Codey never started.
+      expect(quests(starter).single.arguments[1], startsWith('Add a settings'));
+    });
+
+    test('both agents over the threshold pause the quest', () async {
+      final (session, starter) = build(claudePercent: 93, codexPercent: 95);
+      await opened(session);
+
+      await session.send('Add a settings screen');
+
+      expect(quests(starter), isEmpty);
+      final note = session.chat.items.last as SystemNote;
+      expect(note.text, startsWith('Paused:'));
+      expect(note.text, contains('Codey is at 95%'));
+      expect(note.text, contains('Clyde is at 93% (resets Nov 16, 1:39am)'));
+    });
+
+    test('a limit during a run continues with the other agent', () async {
+      final (session, starter) = build(claudePercent: 20, codexPercent: 40);
+      await opened(session);
+
+      await session.send('Add a settings screen');
+      await settle();
+
+      expect(quests(starter).map((p) => p.executable), [
+        'codex.exe',
+        'claude.exe',
+      ]);
+      expect(
+        quests(starter).last.arguments[1],
+        contains('taking over this quest from Codex'),
+      );
+      final handover = session.chat.items.whereType<HandoverNote>().single;
+      expect(handover.reason, 'Codey ran out of usage');
+      expect(session.chat.limitNotice, isNull);
+      expect(session.chat.handovers, 1);
+    });
+
+    test('crossing the threshold mid-quest hands over; no ping-pong', () async {
+      // Clyde ends at 95% without finishing; Codey (40%) takes over and
+      // hits his limit; Clyde is over the threshold, so it stops there.
+      final (session, starter) = build(claudePercent: 95, codexPercent: 40);
+      session.openProject(r'C:\flutterapps\demo');
+      await settle();
+      session.chat
+        ..setUsagePercent(AgentTool.claude, 50) // under before the run
+        ..selectAgent(AgentTool.claude);
+
+      await session.send('Refactor the settings');
+      await settle();
+
+      expect(quests(starter).map((p) => p.executable), [
+        'claude.exe',
+        'codex.exe',
+      ]);
+      final notes = session.chat.items.whereType<HandoverNote>().toList();
+      expect(notes.single.reason, contains('Clyde is at 95%'));
+      expect(session.chat.limitNotice?.agent, AgentTool.codex);
+    });
+
+    test(
+      'a finished quest is not continued, even over the threshold',
+      () async {
+        final (session, starter) = build(
+          claudePercent: 95,
+          codexPercent: 40,
+          claudeText: 'All done.\nSTATUS: DONE',
+        );
+        session.openProject(r'C:\flutterapps\demo');
+        await settle();
+        session.chat
+          ..setUsagePercent(AgentTool.claude, 50)
+          ..selectAgent(AgentTool.claude);
+
+        await session.send('Small fix');
+        await settle();
+
+        expect(quests(starter).map((p) => p.executable), ['claude.exe']);
+        expect(session.chat.items.whereType<HandoverNote>(), isEmpty);
+      },
+    );
+
+    test('CLuhan has no backup, so he pauses at the threshold', () async {
+      final (session, starter) = build(claudePercent: 92, codexPercent: 10);
+      await opened(session);
+      session.selectRole(legal);
+
+      await session.send('Check our licences');
+
+      expect(quests(starter), isEmpty);
+      expect(
+        (session.chat.items.last as SystemNote).text,
+        allOf(contains('CLuhan is at 92%'), contains('no backup')),
+      );
+    });
+
+    test('with auto handover off, the chosen agent runs anyway', () async {
+      final (session, starter) = build(claudePercent: 20, codexPercent: 95);
+      await opened(session);
+      session.autoHandover = false;
+
+      await session.send('Add a settings screen');
+      await settle();
+
+      expect(quests(starter).map((p) => p.executable), ['codex.exe']);
+      expect(session.chat.items.whereType<HandoverNote>(), isEmpty);
+    });
   });
 }

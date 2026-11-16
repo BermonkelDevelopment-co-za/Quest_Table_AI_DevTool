@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 09:31
+Last updated by: Claude Code — 2026-11-16 09:49
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -73,6 +73,15 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   measured by `AgentRun`, saved in the quest log so reopened quests show the same numbers). Insights shows a
   "This quest" summary plus a per-agent breakdown. 110 tests pass, Windows build works; not checked visually.
   NEXT: Step 2, automatic handover at 90% (see the plan doc).
+- STEP 2 DONE: automatic handover at the usage threshold (90% per tool, from `switch_when` in `developer.yaml`).
+  `lib/chat/quest_session.dart`: `autoHandover` (default on), `_chooseAgent()` hands over BEFORE a run when the
+  chosen agent is over the threshold, or pauses with a note (both over, or no backup like CLuhan);
+  `_runWithHandovers()` continues with the other agent AFTER a run that hit the limit or crossed the threshold
+  without `STATUS: DONE` (max 2 automatic hops per message). `_runTool` returns `_RunOutcome` and awaits the
+  usage refresh. `RoleConfig.handoverAt(tool)` (default 90). 118 tests pass, analyzer clean, Windows build works.
+  Not yet tried with real agents. Known limit: if a usage refresh is already running when a run ends, the
+  decision uses the previous number. No UI toggle for `autoHandover` yet.
+  NEXT: Step 3, structured handoff written by the app (see the plan doc).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.

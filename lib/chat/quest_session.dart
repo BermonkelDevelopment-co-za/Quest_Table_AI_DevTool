@@ -9,6 +9,7 @@ import '../agents/agent_run.dart';
 import '../agents/agent_settings.dart';
 import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
+import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
 import '../history/quest_store.dart';
 import '../roles/role_config.dart';
@@ -48,6 +49,14 @@ class QuestSession extends ChangeNotifier {
   final CodexUsageReader _codexUsageReader;
   final Map<AgentTool, String> usageStatus = {};
   final Set<AgentTool> _refreshingUsage = {};
+
+  /// Hands work to the other agent automatically when one reaches the role's
+  /// usage threshold (90% by default) or hits its limit during a run.
+  bool autoHandover = true;
+
+  /// At most this many automatic handovers per message, so a quest can't
+  /// bounce between two agents that are both nearly out.
+  static const maxAutoHandovers = 2;
   Timer? _usageTimer;
   bool _disposed = false;
 
@@ -339,7 +348,100 @@ class QuestSession extends ChangeNotifier {
     _startQuestIfNeeded(dir, quest);
     _record({'t': 'prompt', 'text': quest, 'agent': chat.activeAgent.name});
     _lastQuest = quest;
-    await _runTool(chat.activeAgent, quest);
+    final tool = _chooseAgent(chat.activeAgent);
+    if (tool == null) return;
+    await _runWithHandovers(tool, quest);
+  }
+
+  /// Whether [tool] is at or above the role's handover threshold. Unknown
+  /// usage counts as available.
+  bool _atThreshold(AgentTool tool) {
+    final percent = chat.usagePercent(tool);
+    return percent != null && percent >= role.handoverAt(tool);
+  }
+
+  String _usageText(AgentTool tool) {
+    final resets = chat.usageResets(tool);
+    return '${role.speaker(tool).name} is at '
+        '${chat.usagePercent(tool)?.round()}%'
+        '${resets == null ? '' : ' (resets $resets)'}';
+  }
+
+  /// Before a run: if [wanted] is at the threshold, hand over to the other
+  /// agent first. Returns null, after explaining why, when nobody can take
+  /// the quest without going over the threshold.
+  AgentTool? _chooseAgent(AgentTool wanted) {
+    if (!autoHandover || !_atThreshold(wanted)) return wanted;
+    final other = wanted.other;
+    if (canHandOver(wanted) && !_atThreshold(other)) {
+      _recordHandover(
+        from: wanted,
+        to: other,
+        reason:
+            '${_usageText(wanted)}, over the '
+            '${role.handoverAt(wanted).round()}% limit',
+      );
+      return other;
+    }
+    _note(
+      canHandOver(wanted)
+          ? 'Paused: ${_usageText(wanted)} and ${_usageText(other)}, both '
+                'over the handover limit. Send again after a reset.'
+          : 'Paused: ${_usageText(wanted)}, over the '
+                '${role.handoverAt(wanted).round()}% limit, and has no backup '
+                'in the ${role.name} role. Send again after a reset.',
+    );
+    return null;
+  }
+
+  /// Runs [tool], then hands over automatically while the quest isn't done
+  /// and the agent hit its limit or crossed the threshold during the run.
+  Future<void> _runWithHandovers(AgentTool tool, String prompt) async {
+    var current = tool;
+    var nextPrompt = prompt;
+    for (var hops = 0; ; hops++) {
+      final outcome = await _runTool(current, nextPrompt);
+      if (outcome == null || !autoHandover || hops >= maxAutoHandovers) return;
+      // Finished, or still under the threshold: nothing to hand over now.
+      // (A finished quest needs no continuation; the next message picks the
+      // agent again before it runs.)
+      if (!outcome.hitLimit && (outcome.done || !_atThreshold(current))) {
+        return;
+      }
+      final next = current.other;
+      if (!canHandOver(current) || _atThreshold(next)) return;
+      _recordHandover(
+        from: current,
+        to: next,
+        reason: outcome.hitLimit
+            ? '${role.speaker(current).name} ran out of usage'
+            : '${_usageText(current)}, over the '
+                  '${role.handoverAt(current).round()}% limit',
+      );
+      final quest = _lastQuest;
+      if (quest == null) return;
+      nextPrompt = continuationPrompt(from: current, quest: quest);
+      current = next;
+    }
+  }
+
+  Future<void> _refreshUsageOf(AgentTool tool) => switch (tool) {
+    AgentTool.claude => refreshClaudeUsage(),
+    AgentTool.codex => refreshCodexUsage(),
+  };
+
+  void _recordHandover({
+    required AgentTool from,
+    required AgentTool to,
+    required String reason,
+  }) {
+    chat.handOver(from: from, to: to, reason: reason);
+    _record({
+      't': 'handover',
+      'from': from.name,
+      'to': to.name,
+      'reason': reason,
+    });
   }
 
   /// The first prompt creates the saved quest, titled after that prompt.
@@ -368,22 +470,17 @@ class QuestSession extends ChangeNotifier {
     final reason = notice != null
         ? '${role.speaker(from).name} ran out of usage'
         : 'Handed over by you';
-    chat.handOver(from: from, to: to, reason: reason);
-    _record({
-      't': 'handover',
-      'from': from.name,
-      'to': to.name,
-      'reason': reason,
-    });
+    _recordHandover(from: from, to: to, reason: reason);
     final quest = _lastQuest;
     if (quest != null && _projectDir != null && !chat.isPreview) {
-      await _runTool(to, continuationPrompt(from: from, quest: quest));
+      await _runWithHandovers(to, continuationPrompt(from: from, quest: quest));
     }
   }
 
   void stop() => _run?.stop();
 
-  Future<void> _runTool(AgentTool tool, String prompt) async {
+  /// Runs one agent process; null when it couldn't start.
+  Future<_RunOutcome?> _runTool(AgentTool tool, String prompt) async {
     final executable = switch (tool) {
       AgentTool.claude => _locator.claude(),
       AgentTool.codex => _locator.codex(),
@@ -393,7 +490,7 @@ class QuestSession extends ChangeNotifier {
         "Couldn't find ${tool.label} on this PC. "
         '${tool == AgentTool.claude ? 'Install it with npm and log in.' : 'Open the Codex app once so it records its path.'}',
       );
-      return;
+      return null;
     }
 
     final key = (role.name, tool);
@@ -422,15 +519,21 @@ class QuestSession extends ChangeNotifier {
       run = await _start(tool, command, _projectDir!);
     } on ProcessException catch (error) {
       _note("Couldn't start ${tool.label}: ${error.message}");
-      return;
+      return null;
     }
 
     _run = run;
     notifyListeners();
+    var hitLimit = false;
+    var done = false;
     await for (final event in run.events) {
       if (event is SessionStarted) _sessionIds[key] = event.sessionId;
       if (event is RateLimitStatus && event.isLimited) {
+        hitLimit = true;
         chat.setUsagePercent(tool, 100);
+      }
+      if (event is RunFinished) {
+        done = !event.isError && parseStatusLine(event.text) == RoleStatus.done;
       }
       chat.applyEvent(tool, event);
       _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
@@ -438,10 +541,11 @@ class QuestSession extends ChangeNotifier {
     _run = null;
     notifyListeners();
 
-    if (tool == AgentTool.claude) unawaited(refreshClaudeUsage());
-    if (tool == AgentTool.codex) unawaited(refreshCodexUsage());
     // An agent may have switched or created a branch.
     unawaited(refreshBranch());
+    // Awaited: the automatic handover decides on the fresh number.
+    await _refreshUsageOf(tool);
+    return _RunOutcome(hitLimit: hitLimit, done: done);
   }
 
   /// Updates the Claude pill from `claude -p "/usage"` (no tokens used).
@@ -555,6 +659,17 @@ String questTitle(String prompt) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
   return line.length <= 60 ? line : '${line.substring(0, 57).trimRight()}…';
+}
+
+/// How a run ended, for the automatic handover.
+class _RunOutcome {
+  const _RunOutcome({required this.hitLimit, required this.done});
+
+  /// The tool reported that its usage limit was reached.
+  final bool hitLimit;
+
+  /// The run finished without error and ended with `STATUS: DONE`.
+  final bool done;
 }
 
 /// Reads a folder's current git branch.

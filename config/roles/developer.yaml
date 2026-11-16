@@ -37,8 +37,9 @@ on_pass: finish            # back to Bernard, or the next open task in TASKS.md
 on_fail: Developer
 max_retries: 2
 
-switch_when:               # Codex → Claude
+switch_when:               # Codex ⇄ Claude, applied automatically by the app
   codex_usage_percent: 90  # planned handover while Codex still has room to write HANDOFF.md
+  claude_usage_percent: 90
   on_limit_error: true     # emergency handover if Codex stops suddenly
 pause_when:                # Claude is the last in line
   claude_tokens_used: 150000

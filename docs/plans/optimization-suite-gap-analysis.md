@@ -67,7 +67,7 @@ Each step is small, lands with tests, and keeps the app working.
 duration, handovers, final STATUS, whether checks passed. Stored in the quest log, shown in Insights.
 Needed to measure everything after it. *Small.*
 
-**Step 2: Automatic handover at 90%.** Before each run, skip an agent at ≥ 90% and use the other;
+**Step 2: Automatic handover at 90%. DONE (2026-11-16).** Before each run, skip an agent at ≥ 90% and use the other;
 after a run that crossed 90%, hand over automatically. Both above 90% → pause with reset times.
 Reuses the existing continuation prompt and limit card. *Small to medium.*
 
