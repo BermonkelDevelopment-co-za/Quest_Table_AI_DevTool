@@ -19,6 +19,7 @@ import 'widgets/chat_entries.dart';
 import 'widgets/composer.dart';
 import 'widgets/insights_panel.dart';
 import 'widgets/plan_card.dart';
+import 'widgets/question_card.dart';
 import 'widgets/quest_sidebar.dart';
 import 'widgets/start_card.dart';
 import 'widgets/walking_wizard.dart';
@@ -246,6 +247,16 @@ class _ChatScreenState extends State<ChatScreen> {
                             : const SizedBox(width: double.infinity),
                       ),
                     ),
+                    // A decision the agent is waiting for, as buttons.
+                    if (_chat.question case final q? when !_session.isBusy) ...[
+                      QuestionCard(
+                        question: q,
+                        speaker: _chat.activeSpeaker,
+                        onAnswer: _session.send,
+                        onDismiss: _chat.dismissQuestion,
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     if (BoardNote.visibleFor(_session)) ...[
                       BoardNote(session: _session),
                       const SizedBox(height: 10),

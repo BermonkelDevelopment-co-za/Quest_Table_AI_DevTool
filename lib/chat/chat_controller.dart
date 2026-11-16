@@ -38,6 +38,15 @@ class ChatController extends ChangeNotifier {
   /// The running agent's own step list (empty when it keeps none).
   final AgentPlan plan = AgentPlan();
 
+  /// A decision the last reply asked Bernard for, shown with answer buttons.
+  AgentQuestion? get question => _question;
+  AgentQuestion? _question;
+
+  void dismissQuestion() {
+    _question = null;
+    notifyListeners();
+  }
+
   LimitNotice? _limitNotice;
   LimitNotice? get limitNotice => _limitNotice;
 
@@ -70,6 +79,7 @@ class ChatController extends ChangeNotifier {
   /// to the tools, not to a quest.
   void clear() {
     plan.clear();
+    _question = null;
     _items.clear();
     _stats.clear();
     _handovers = 0;
@@ -104,6 +114,7 @@ class ChatController extends ChangeNotifier {
 
   void addPrompt(String text) {
     plan.clear(); // a new message starts a new list
+    _question = null; // ...and answers (or replaces) the question
     _items.add(UserPrompt(text: text, agent: _activeAgent));
     notifyListeners();
   }
@@ -187,6 +198,7 @@ class ChatController extends ChangeNotifier {
         }
       case RunFinished():
         _isRunning = false;
+        _question = event.isError ? null : AgentQuestion.parse(event.text);
         final summary = _summary(speaker, event);
         _items.add(summary);
         stats

@@ -17,6 +17,12 @@ shared_instructions: |
     STATUS: DONE        - your part is finished and meets the criteria
     STATUS: NEEDS_FIX   - you found problems that must be fixed (list them in your reply)
     STATUS: BLOCKED     - you can't continue without Bernard (say why in your reply)
+  When you need Bernard to choose, put the question and 2 to 4 short answers just before the
+  STATUS line, one per line, and mark your pick with "(recommended)". He gets them as buttons:
+    QUESTION: Which storage should the app use for now?
+    OPTION: sqflite (recommended)
+    OPTION: shared_preferences
+    STATUS: BLOCKED
 
 status_line_pattern: '^STATUS: (DONE|NEEDS_FIX|BLOCKED)$'
 

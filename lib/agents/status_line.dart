@@ -22,12 +22,54 @@ RoleStatus? parseStatusLine(String reply) {
   };
 }
 
-/// [reply] without its final STATUS line, for showing in the chat (the
-/// status badge under the reply already says it).
+/// [reply] without its final STATUS line and QUESTION/OPTION lines, for
+/// showing in the chat (the badge and the answer card show those).
 String withoutStatusLine(String reply) {
-  final lines = reply.trimRight().split(RegExp(r'\r?\n'));
+  final lines = reply
+      .trimRight()
+      .split(RegExp(r'\r?\n'))
+      .where((line) => !AgentQuestion.isMarker(line))
+      .toList();
   if (lines.isNotEmpty && _statusLine.hasMatch(lines.last.trim())) {
     lines.removeLast();
   }
   return lines.join('\n').trimRight();
+}
+
+/// A decision an agent needs from Bernard, written at the end of its reply
+/// (see config/roles/_common.yaml):
+///
+///     QUESTION: Which storage should the app use?
+///     OPTION: sqflite (recommended)
+///     OPTION: shared_preferences
+///     STATUS: BLOCKED
+class AgentQuestion {
+  const AgentQuestion(this.text, this.options);
+
+  final String text;
+
+  /// The answers to offer as buttons; may be empty (then only typing works).
+  final List<String> options;
+
+  static final _question = RegExp(r'^QUESTION:\s*(.+)$');
+  static final _option = RegExp(r'^OPTION:\s*(.+)$');
+
+  /// The question in [reply], or null when there is none.
+  static AgentQuestion? parse(String reply) {
+    String? text;
+    final options = <String>[];
+    for (final raw in reply.split(RegExp(r'\r?\n'))) {
+      final line = raw.trim();
+      if (_question.firstMatch(line)?.group(1) case final q?) text = q.trim();
+      if (_option.firstMatch(line)?.group(1) case final o?) {
+        options.add(o.trim());
+      }
+    }
+    return text == null ? null : AgentQuestion(text, options);
+  }
+
+  /// Whether [line] is one of the QUESTION/OPTION lines (hidden in the chat;
+  /// the answer card shows them).
+  static bool isMarker(String line) =>
+      _question.hasMatch(line.trim()) || _option.hasMatch(line.trim());
 }
