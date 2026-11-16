@@ -5,6 +5,7 @@ Last updated by: Claude Code — 2026-11-16 17:40
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Prompt bar stays centred in the window (2026-11-16): `_windowCentered` in `chat_screen.dart` shifts the bottom block (Merlin note, limit card, wizard, composer) by (insights - sidebar)/2 with the same 220 ms slide, clamped so it never goes under a panel in a narrow window. Chat messages still centre in the space between panels. Checked in the web preview at 1600 px (bar did not move when Insights opened).
 - Wizard on the prompt bar (2026-11-16): once the chat has a prompt (start card gone), `WalkingWizard(height: 40, jumpIn: true)` sits on top of the composer in `chat_screen.dart`: drops in from 140 px above with a bounce in the middle of the bar, then idles/walks along it. Checked walking and landing spot in the web preview; the drop itself was not caught on a screenshot.
 - Board look (2026-11-16): the board is at most 1100 px wide and centred (`BoardPanel.maxWidth`), and each column has its own colour from the palette (Ideas violet, To do accent blue, In progress warning amber, Done added green): tinted fill, border and a dot. Checked in the web preview at 1700 px wide.
 - Ponytail logo (2026-11-16): `assets/icons/ponytail.png` (transparent, from the Ponytail logo, MIT project) shown as `PonytailLogo` (white circle, readable in dark mode) on the Ponytail submenu in the model menu (`composer.dart`). Test checks it is there; not looked at in the preview or the Windows app.

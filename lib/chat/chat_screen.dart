@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -211,46 +213,48 @@ class _ChatScreenState extends State<ChatScreen> {
             maxHeight: constraints.maxHeight - 360,
             onOpenProject: _chat.isPreview ? null : _pickProject,
           ),
-          _centered(
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Column(
-                children: [
-                  if (BoardNote.visibleFor(_session)) ...[
-                    BoardNote(session: _session),
-                    const SizedBox(height: 10),
-                  ],
-                  if (notice != null && !_session.isBusy) ...[
-                    LimitCard(
-                      notice: notice,
-                      from: _chat.role.speaker(notice.agent),
-                      to: _session.canHandOver(notice.agent)
-                          ? _chat.role.speaker(notice.agent.other)
-                          : null,
-                      onHandOver: _session.handOver,
-                      onDismiss: _chat.dismissLimitNotice,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  // Once the chat has started, the little wizard leaves the
-                  // start card and strolls along the top of the prompt bar.
-                  if (!_showStartCard)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Transform.translate(
-                        offset: const Offset(0, 9), // feet on the bar's edge
-                        child: const WalkingWizard(height: 40, jumpIn: true),
+          _windowCentered(
+            _centered(
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  children: [
+                    if (BoardNote.visibleFor(_session)) ...[
+                      BoardNote(session: _session),
+                      const SizedBox(height: 10),
+                    ],
+                    if (notice != null && !_session.isBusy) ...[
+                      LimitCard(
+                        notice: notice,
+                        from: _chat.role.speaker(notice.agent),
+                        to: _session.canHandOver(notice.agent)
+                            ? _chat.role.speaker(notice.agent.other)
+                            : null,
+                        onHandOver: _session.handOver,
+                        onDismiss: _chat.dismissLimitNotice,
                       ),
+                      const SizedBox(height: 10),
+                    ],
+                    // Once the chat has started, the little wizard leaves the
+                    // start card and strolls along the top of the prompt bar.
+                    if (!_showStartCard)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Transform.translate(
+                          offset: const Offset(0, 9), // feet on the bar's edge
+                          child: const WalkingWizard(height: 40, jumpIn: true),
+                        ),
+                      ),
+                    Composer(
+                      session: _session,
+                      enabled: hasProject,
+                      hintText: hasProject
+                          ? null
+                          : 'Choose a project folder at the top first…',
+                      onSend: _session.send,
                     ),
-                  Composer(
-                    session: _session,
-                    enabled: hasProject,
-                    hintText: hasProject
-                        ? null
-                        : 'Choose a project folder at the top first…',
-                    onSend: _session.send,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -305,6 +309,27 @@ class _ChatScreenState extends State<ChatScreen> {
       entries.add(_WorkingLine(speaker: _chat.activeSpeaker));
     }
     return entries;
+  }
+
+  /// Keeps the prompt bar centred in the window instead of in the space
+  /// left between the side panels, so it doesn't jump sideways when a panel
+  /// opens. Never shifts it so far that it would slide under a panel.
+  Widget _windowCentered(Widget child) {
+    final left = _sidebarOpen ? QuestSidebar.width : 0.0;
+    final right = _insightsOpen ? InsightsPanel.width : 0.0;
+    // Where the area will be once the panels finish sliding.
+    final targetArea = MediaQuery.sizeOf(context).width - left - right;
+    final barWidth = min(_columnWidth, targetArea);
+    final room = max(0.0, (targetArea - barWidth) / 2);
+    final shift = ((right - left) / 2).clamp(-room, room);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: shift),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, dx, child) =>
+          Transform.translate(offset: Offset(dx, 0), child: child),
+      child: child,
+    );
   }
 
   /// Nothing asked yet (no project, or a new quest).
