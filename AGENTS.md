@@ -101,7 +101,7 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   - `qa.yaml`: QA Engineer (Bugsy on Codex, Clueso on Claude; may only edit test/)
   - `security.yaml`: Security Reviewer (Cobalt on Codex, Clasp on Claude; read-only, reports only)
   - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
-  - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `done_when`, `switch_when`,
+  - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `switch_when` (only its usage %),
     `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools).
     `done_when` commands and `max_retries` are used (see `lib/chat/checks.dart`).
 - `assets/avatars/`: character avatars (`codey.webp`, `clyde.webp`, `cluhan.webp`), registered as assets
