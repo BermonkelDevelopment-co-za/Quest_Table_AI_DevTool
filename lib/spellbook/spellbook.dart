@@ -113,14 +113,11 @@ class SpellbookButton extends StatelessWidget {
             ),
           ),
       ],
-      builder: (context, controller, _) => IconButton(
-        tooltip: 'Spellbook',
-        isSelected: controller.isOpen,
+      builder: (context, controller, _) => _BookButton(
+        open: controller.isOpen,
         onPressed: enabled
             ? () => controller.isOpen ? controller.close() : controller.open()
             : null,
-        icon: const Icon(Icons.auto_stories_outlined, size: 20),
-        selectedIcon: Icon(Icons.auto_stories, size: 20, color: quest.accent),
       ),
     );
   }
@@ -242,140 +239,316 @@ class _NewProjectDialogState extends State<_NewProjectDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final quest = context.quest;
     final problem = _problem;
     final locked = _running || _succeeded;
-    return AlertDialog(
-      title: Row(
-        children: [
-          const Icon(Icons.auto_stories_outlined),
-          const SizedBox(width: 10),
-          Text(_flutter ? 'Conjure Flutter app' : 'Conjure React app'),
-        ],
-      ),
-      content: SizedBox(
-        width: 460,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _name,
-              autofocus: true,
-              enabled: !locked,
-              decoration: InputDecoration(
-                labelText: 'App name',
-                hintText: _flutter ? 'my_app' : 'my-app',
+    // Parchment is light in both themes, so the pages always use the light
+    // theme with dark ink.
+    final light = buildQuestTheme(Brightness.light);
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      insetPadding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _bookWidth),
+        child: AspectRatio(
+          aspectRatio: _bookAspect,
+          child: Theme(
+            data: light.copyWith(
+              inputDecorationTheme: const InputDecorationTheme(
+                isDense: true,
+                filled: true,
+                fillColor: Color(0x22FFFFFF),
+                border: OutlineInputBorder(),
               ),
-              onSubmitted: (_) => _cast(),
             ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _folder ?? 'No folder chosen',
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _folder == null ? quest.muted : null,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(color: _ink),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: Image.asset(
+                      'assets/spellbook/book_open.png',
+                      fit: BoxFit.fill,
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: locked || widget.session.chat.isPreview
-                      ? null
-                      : _pickFolder,
-                  icon: const Icon(Icons.folder_open, size: 18),
-                  label: const Text('Folder…'),
-                ),
-              ],
-            ),
-            if (_flutter) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _org,
-                enabled: !locked,
-                decoration: const InputDecoration(
-                  labelText: 'Organisation (package id prefix)',
-                ),
-              ),
-            ] else
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _typescript,
-                onChanged: locked
-                    ? null
-                    : (on) => setState(() => _typescript = on!),
-                title: const Text('TypeScript'),
-                controlAffinity: ListTileControlAffinity.leading,
-              ),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _git,
-              onChanged: locked ? null : (on) => setState(() => _git = on!),
-              title: const Text('Set up git'),
-              controlAffinity: ListTileControlAffinity.leading,
-            ),
-            if (_spell case final spell? when problem == null && !locked)
-              Text(
-                'Runs: ${[for (final (c, _) in spell.commands) c].join('  →  ')}\n'
-                'Creates ${spell.projectDir}',
-                style: TextStyle(fontSize: 12.5, color: quest.muted),
-              )
-            else if (problem != null && !locked && _name.text.isNotEmpty)
-              Text(problem, style: TextStyle(color: quest.removed)),
-            if (_running) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text('Running `$_current`…')),
+                  _page(left: true, child: _leftPage(problem, locked)),
+                  _page(left: false, child: _rightPage(problem, locked)),
                 ],
               ),
-            ],
-            for (final result in _results ?? const <CheckResult>[]) ...[
-              const SizedBox(height: 8),
-              Text(
-                '${result.passed ? '✓' : '✗'} `${result.command}` '
-                '(${result.duration.inSeconds}s)',
-                style: TextStyle(
-                  color: result.passed ? quest.added : quest.removed,
-                ),
-              ),
-              if (!result.passed)
-                Container(
-                  constraints: const BoxConstraints(maxHeight: 160),
-                  padding: const EdgeInsets.all(8),
-                  color: quest.codeBackground,
-                  child: SingleChildScrollView(
-                    child: SelectableText(
-                      result.output,
-                      style: monoStyle(context, size: 12),
-                    ),
-                  ),
-                ),
-            ],
-          ],
+            ),
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _running ? null : () => Navigator.pop(context),
-          child: Text(_succeeded ? 'Close' : 'Cancel'),
-        ),
-        if (_succeeded)
-          FilledButton(onPressed: _open, child: const Text('Open project'))
-        else
-          FilledButton(
-            onPressed: _running || problem != null ? null : _cast,
-            child: const Text('Create app'),
+    );
+  }
+
+  /// The open book image, and where its two pages are (fractions of it).
+  static const _bookWidth = 900.0;
+  static const _bookAspect = 1200 / 749;
+  static const _ink = Color(0xFF3B2716);
+
+  Widget _page({required bool left, required Widget child}) => Positioned.fill(
+    child: FractionallySizedBox(
+      // The flat part of each page: left 12-44% and right 55-87% of the
+      // width, 14-72% of the height (inside the curled edges).
+      alignment: left
+          ? const Alignment(-0.65, -0.33)
+          : const Alignment(0.62, -0.33),
+      widthFactor: 0.32,
+      heightFactor: 0.58,
+      child: child,
+    ),
+  );
+
+  Widget _leftPage(String? problem, bool locked) => SingleChildScrollView(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          _flutter ? 'Conjure Flutter app' : 'Conjure React app',
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: _ink,
           ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _name,
+          autofocus: true,
+          enabled: !locked,
+          decoration: InputDecoration(
+            labelText: 'App name',
+            hintText: _flutter ? 'my_app' : 'my-app',
+          ),
+          onSubmitted: (_) => _cast(),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                _folder ?? 'No folder chosen',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: _folder == null ? _ink.withValues(alpha: 0.6) : _ink,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            OutlinedButton.icon(
+              onPressed: locked || widget.session.chat.isPreview
+                  ? null
+                  : _pickFolder,
+              icon: const Icon(Icons.folder_open, size: 16),
+              label: const Text('Folder…'),
+            ),
+          ],
+        ),
+        if (_flutter) ...[
+          const SizedBox(height: 10),
+          TextField(
+            controller: _org,
+            enabled: !locked,
+            decoration: const InputDecoration(
+              labelText: 'Organisation (package id prefix)',
+            ),
+          ),
+        ] else
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            value: _typescript,
+            onChanged: locked
+                ? null
+                : (on) => setState(() => _typescript = on!),
+            title: const Text('TypeScript'),
+            controlAffinity: ListTileControlAffinity.leading,
+          ),
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          value: _git,
+          onChanged: locked ? null : (on) => setState(() => _git = on!),
+          title: const Text('Set up git'),
+          controlAffinity: ListTileControlAffinity.leading,
+        ),
       ],
+    ),
+  );
+
+  Widget _rightPage(String? problem, bool locked) {
+    final quest = context.quest;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'The spell',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: _ink,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                if (_spell case final spell? when problem == null) ...[
+                  for (final (command, _) in spell.commands)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text(
+                        '• $command',
+                        style: monoStyle(
+                          context,
+                          size: 12,
+                        ).copyWith(color: _ink),
+                      ),
+                    ),
+                  Text(
+                    'Creates ${spell.projectDir}',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: _ink.withValues(alpha: 0.75),
+                    ),
+                  ),
+                ] else
+                  Text(
+                    _name.text.isEmpty && problem != 'Choose a folder'
+                        ? 'Name your app on the left page.'
+                        : problem ?? '',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: _name.text.isEmpty ? _ink : quest.removed,
+                    ),
+                  ),
+                if (_running) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const SizedBox.square(
+                        dimension: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Running `$_current`…',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                for (final result in _results ?? const <CheckResult>[]) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    '${result.passed ? '✓' : '✗'} `${result.command}` '
+                    '(${result.duration.inSeconds}s)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: result.passed
+                          ? const Color(0xFF2E6B2E)
+                          : quest.removed,
+                    ),
+                  ),
+                  if (!result.passed)
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 120),
+                      padding: const EdgeInsets.all(6),
+                      color: const Color(0x22000000),
+                      child: SingleChildScrollView(
+                        child: SelectableText(
+                          result.output,
+                          style: monoStyle(
+                            context,
+                            size: 11,
+                          ).copyWith(color: _ink),
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            TextButton(
+              onPressed: _running ? null : () => Navigator.pop(context),
+              child: Text(_succeeded ? 'Close' : 'Cancel'),
+            ),
+            if (_succeeded)
+              FilledButton(onPressed: _open, child: const Text('Open project'))
+            else
+              FilledButton(
+                onPressed: _running || problem != null ? null : _cast,
+                child: const Text('Cast spell'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The Spellbook button: a closed book, half open while hovered, open while
+/// its menu is open.
+class _BookButton extends StatefulWidget {
+  const _BookButton({required this.open, required this.onPressed});
+
+  final bool open;
+  final VoidCallback? onPressed;
+
+  @override
+  State<_BookButton> createState() => _BookButtonState();
+}
+
+class _BookButtonState extends State<_BookButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final book = widget.open
+        ? 'book_open'
+        : _hover && enabled
+        ? 'book_half'
+        : 'book_closed';
+    return Tooltip(
+      message: 'Spellbook',
+      child: MouseRegion(
+        cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.45,
+            child: SizedBox(
+              width: 40,
+              height: 40,
+              child: Center(
+                child: Image.asset(
+                  'assets/spellbook/$book.png',
+                  height: widget.open ? 22 : 28,
+                  gaplessPlayback: true,
+                  semanticLabel: 'Spellbook',
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
