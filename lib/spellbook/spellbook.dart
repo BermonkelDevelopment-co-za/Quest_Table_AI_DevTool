@@ -8,6 +8,49 @@ import '../chat/quest_session.dart';
 import '../theme/app_theme.dart';
 import 'new_flutter_app.dart';
 
+/// One Spellbook tool: in the menu, and as `/<slash>` in the prompt bar.
+class Spell {
+  const Spell({
+    required this.slash,
+    required this.label,
+    required this.description,
+    required this.icon,
+    required this.cast,
+  });
+
+  /// Typed after "/" in the prompt bar, e.g. `new-flutter-app`.
+  final String slash;
+  final String label;
+  final String description;
+  final IconData icon;
+  final void Function(BuildContext context, QuestSession session) cast;
+}
+
+/// Every spell, in menu order. Add new tools here.
+final spells = <Spell>[
+  Spell(
+    slash: 'new-flutter-app',
+    label: 'New Flutter app',
+    description: 'flutter create + git init, then open it',
+    icon: Icons.add_box_outlined,
+    cast: showNewFlutterAppDialog,
+  ),
+];
+
+/// The spells matching what's typed in the prompt bar ("/new" finds
+/// /new-flutter-app); empty unless the text is a single "/word".
+List<Spell> spellsFor(String text) {
+  final match = RegExp(r'^/([a-z0-9-]*)$').firstMatch(text.trim());
+  if (match == null) return const [];
+  final typed = match.group(1)!;
+  return [
+    for (final spell in spells)
+      if (spell.slash.startsWith(typed) ||
+          spell.slash.split('-').any((w) => w.startsWith(typed)))
+        spell,
+  ];
+}
+
 /// The Spellbook: tools that run fixed commands in the app itself, so no
 /// agent has to think (or spend tokens) on routine setup.
 class SpellbookButton extends StatelessWidget {
@@ -32,26 +75,27 @@ class SpellbookButton extends StatelessWidget {
             style: TextStyle(fontSize: 12.5, color: quest.muted),
           ),
         ),
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.add_box_outlined, size: 20),
-          onPressed: session.isBusy
-              ? null
-              : () => showNewFlutterAppDialog(context, session),
-          child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('New Flutter app'),
-                Text(
-                  'flutter create + git init, then open it',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ],
+        for (final spell in spells)
+          MenuItemButton(
+            leadingIcon: Icon(spell.icon, size: 20),
+            onPressed: session.isBusy
+                ? null
+                : () => spell.cast(context, session),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(spell.label),
+                  Text(
+                    '/${spell.slash} · ${spell.description}',
+                    style: TextStyle(fontSize: 12, color: quest.muted),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
       ],
       builder: (context, controller, _) => IconButton(
         tooltip: 'Spellbook',

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import '../../agents/agent_settings.dart';
 import '../../board/board_panel.dart';
+import '../../spellbook/spellbook.dart';
 import '../../roles/role_config.dart';
 import '../../theme/app_theme.dart';
 import '../chat_item.dart';
@@ -70,11 +71,23 @@ class _ComposerState extends State<Composer> {
   }
 
   void _send() {
-    if (!_canSend) return;
     final text = _controller.text.trim();
+    // "/spell-name" casts a Spellbook spell instead of messaging an agent;
+    // it works without a project too (e.g. /new-flutter-app).
+    final matches = spellsFor(text);
+    if (matches.isNotEmpty && !_running) {
+      _cast(matches.first);
+      return;
+    }
+    if (!_canSend) return;
     // With the Branch Master picked, the bar adds a card instead.
     _session.managerSelected ? _session.addCard(text) : widget.onSend(text);
     _controller.clear();
+  }
+
+  void _cast(Spell spell) {
+    _controller.clear();
+    spell.cast(context, _session);
   }
 
   /// Adds project files to the prompt as `@path`, for the agent to read.
@@ -139,7 +152,28 @@ class _ComposerState extends State<Composer> {
     final agent = chat.activeAgent;
     final speaker = role.speaker(agent);
     final manager = _session.managerSelected;
+    final matches = _running ? const <Spell>[] : spellsFor(_controller.text);
 
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (matches.isNotEmpty) ...[
+          _SpellSuggestions(spells: matches, onCast: _cast),
+          const SizedBox(height: 8),
+        ],
+        _bar(context, quest, role, agent, speaker, manager),
+      ],
+    );
+  }
+
+  Widget _bar(
+    BuildContext context,
+    QuestColors quest,
+    RoleConfig role,
+    AgentTool agent,
+    Speaker speaker,
+    bool manager,
+  ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
       decoration: BoxDecoration(
@@ -567,6 +601,74 @@ class PonytailLogo extends StatelessWidget {
         cacheWidth: (size * MediaQuery.devicePixelRatioOf(context) * 1.5)
             .round(),
         semanticLabel: 'Ponytail',
+      ),
+    );
+  }
+}
+
+/// Spells matching "/…" in the prompt bar, as buttons just above it.
+/// Casting one never messages an agent, so it uses no usage.
+class _SpellSuggestions extends StatelessWidget {
+  const _SpellSuggestions({required this.spells, required this.onCast});
+
+  final List<Spell> spells;
+  final ValueChanged<Spell> onCast;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: quest.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: quest.border),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, spell) in spells.indexed)
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => onCast(spell),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(spell.icon, size: 18, color: quest.accent),
+                      const SizedBox(width: 10),
+                      Text(
+                        '/${spell.slash}',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          spell.description,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12.5, color: quest.muted),
+                        ),
+                      ),
+                      if (i == 0)
+                        Text(
+                          'Enter · no usage',
+                          style: TextStyle(fontSize: 12, color: quest.muted),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
