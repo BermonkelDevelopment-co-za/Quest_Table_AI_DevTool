@@ -11,6 +11,7 @@ import 'chat/demo_conversation.dart';
 import 'chat/quest_session.dart';
 import 'graph/quest_graph.dart';
 import 'history/quest_store.dart';
+import 'history/settings_store.dart';
 import 'roles/role_config.dart';
 import 'theme/app_theme.dart';
 
@@ -47,6 +48,14 @@ Future<void> main() async {
                 ),
               ),
         manager: manager,
+        settingsStore: _preview
+            ? MemorySettingsStore()
+            : FileSettingsStore(
+                File(
+                  '${Platform.environment['LOCALAPPDATA'] ?? '.'}'
+                  r'\QuestTable\settings.json',
+                ),
+              ),
         // Quest Graph: a local index per project, kept outside the project.
         graphFactory: _preview
             ? null

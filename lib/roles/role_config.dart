@@ -51,6 +51,8 @@ class RoleConfig {
     this.personas = const {},
     this.switchAt = const {},
     this.readOnly = false,
+    this.checks = const [],
+    this.maxRetries = 0,
   });
 
   /// A role with no instructions or characters, for tests and fallbacks.
@@ -76,6 +78,13 @@ class RoleConfig {
   /// Usage % at which the app hands work from a tool to the other one
   /// (`switch_when: <tool>_usage_percent`).
   final Map<AgentTool, double> switchAt;
+
+  /// The `command:` entries of `done_when`: real commands the app runs in
+  /// the project after the agent reports STATUS: DONE (e.g. flutter test).
+  final List<String> checks;
+
+  /// How many times the agent gets the failing output back to fix it.
+  final int maxRetries;
 
   /// `read_only: true`: the role never gets Full access, even when it's
   /// picked in the prompt bar (e.g. the Security Reviewer).
@@ -138,6 +147,14 @@ class RoleConfig {
       sharedInstructions: _string(commonYaml['shared_instructions']) ?? '',
       responsibilities: _string(roleYaml['responsibilities']) ?? '',
       readOnly: roleYaml['read_only'] == true,
+      checks: [
+        for (final entry in _list(roleYaml['done_when']))
+          if (entry is Map) ?_string(entry['command']),
+      ],
+      maxRetries: switch (roleYaml['max_retries']) {
+        final int n when n > 0 => n,
+        _ => 0,
+      },
       tuning: {
         for (final tool in AgentTool.values)
           if (tuningYaml[tool.name] != null)

@@ -16,8 +16,8 @@ agent, usage, context, tokens, runs, last status and output files. Quests are sa
 sidebar that slides in from the left (projects, their quests, recents). The Codex-style prompt bar picks the
 character, role, access level (read only / approve for me / full access) and each tool's model and effort.
 A terminal panel (Ctrl+`) slides up from the bottom with tabs of real PowerShell sessions in the project.
-Not built yet: automatic handover, `done_when` checks, retries,
-committing, the Legal Advisor's triggers.
+After DONE the app runs the role's `done_when` commands and retries on failure. Settings are saved in
+`%LOCALAPPDATA%\QuestTable\settings.json`. Not built yet: committing from the app, the Legal Advisor's triggers.
 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
@@ -102,7 +102,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   - `security.yaml`: Security Reviewer (Cobalt on Codex, Clasp on Claude; read-only, reports only)
   - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
   - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `done_when`, `switch_when`,
-    `pause_when`, retries, `triggers`, `may_edit` (only enforced through Claude's allowed tools).
+    `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools).
+    `done_when` commands and `max_retries` are used (see `lib/chat/checks.dart`).
 - `assets/avatars/`: character avatars (`codey.webp`, `clyde.webp`, `cluhan.webp`), registered as assets
 - `windows/`: Windows runner (CMake)
 

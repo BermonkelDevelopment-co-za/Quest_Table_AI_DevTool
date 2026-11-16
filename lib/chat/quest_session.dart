@@ -19,9 +19,11 @@ import '../graph/quest_graph.dart';
 import '../handoff/git_tools.dart';
 import '../handoff/handoff_report.dart';
 import '../history/quest_store.dart';
+import '../history/settings_store.dart';
 import '../roles/role_config.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
+import 'checks.dart';
 import 'step_labels.dart';
 
 /// Runs quests for one project folder: starts the right tool, streams its
@@ -42,7 +44,20 @@ class QuestSession extends ChangeNotifier {
     CodexUsageReader? codexUsageReader,
     this._boardStore,
     this.manager = const BoardManager(),
-  }) : codexModels = codexModels ?? codexModelsFromCache(null),
+    CheckRunner? checkRunner,
+    this.settingsStore,
+  }) : _runCheck =
+           checkRunner ??
+           (starter == null
+               ? runCheck
+               // Tests with fake agents never run real commands.
+               : ((command, _) async => CheckResult(
+                   command: command,
+                   exitCode: 0,
+                   output: '',
+                   duration: Duration.zero,
+                 ))),
+       codexModels = codexModels ?? codexModelsFromCache(null),
        roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
        _git = gitRunner ?? runGit,
@@ -58,7 +73,60 @@ class QuestSession extends ChangeNotifier {
     if (chat.isPreview) {
       _board = _boardStore?.load('preview')?..addListener(notifyListeners);
     }
+    _restoreSettings();
   }
+
+  /// Where the choices below are kept between restarts; null keeps them in
+  /// memory only (tests that don't care).
+  final SettingsStore? settingsStore;
+
+  /// Reads the saved models, efforts, Ponytail levels, access, automatic
+  /// handover and Quest Graph switches. Full access is never restored: the
+  /// app always starts without it.
+  void _restoreSettings() {
+    final saved = settingsStore?.load();
+    if (saved == null || saved.isEmpty) return;
+    final tools = saved['tools'];
+    for (final tool in AgentTool.values) {
+      final entry = tools is Map ? tools[tool.name] : null;
+      if (entry is! Map) continue;
+      final model = modelsFor(
+        tool,
+      ).where((m) => m.id == entry['model']).firstOrNull;
+      final effort = entry['effort'];
+      _settings[tool] = AgentSettings(
+        model: model,
+        effort: effort is String && (model?.efforts.contains(effort) ?? false)
+            ? effort
+            : null,
+        ponytail:
+            PonytailLevel.values
+                .where((p) => p.name == entry['ponytail'])
+                .firstOrNull ??
+            PonytailLevel.full,
+      );
+      if (entry['questGraph'] case final bool on) _questGraphOn[tool] = on;
+    }
+    final access = AccessLevel.values
+        .where((a) => a.name == saved['access'])
+        .firstOrNull;
+    if (access != null && access != AccessLevel.fullAccess) _access = access;
+    if (saved['autoHandover'] case final bool on) autoHandover = on;
+  }
+
+  void _saveSettings() => settingsStore?.save({
+    'tools': {
+      for (final tool in AgentTool.values)
+        tool.name: {
+          'model': settingsFor(tool).model?.id,
+          'effort': settingsFor(tool).effort,
+          'ponytail': settingsFor(tool).ponytail.name,
+          'questGraph': questGraphFor(tool),
+        },
+    },
+    'access': _access.name,
+    'autoHandover': autoHandover,
+  });
 
   final ChatController chat;
 
@@ -161,6 +229,7 @@ class QuestSession extends ChangeNotifier {
 
   void setAutoHandover(bool on) {
     autoHandover = on;
+    _saveSettings();
     notifyListeners();
   }
 
@@ -210,6 +279,7 @@ class QuestSession extends ChangeNotifier {
 
   void setQuestGraph(AgentTool tool, bool on) {
     _questGraphOn[tool] = on;
+    _saveSettings();
     notifyListeners();
   }
 
@@ -288,12 +358,14 @@ class QuestSession extends ChangeNotifier {
       effort: effort != null && model.efforts.contains(effort) ? effort : null,
       ponytail: current.ponytail,
     );
+    _saveSettings();
     notifyListeners();
   }
 
   /// Picks [tool]'s Ponytail level, sent with each of its runs.
   void setPonytail(AgentTool tool, PonytailLevel level) {
     _settings[tool] = settingsFor(tool).copyWith(ponytail: level);
+    _saveSettings();
     notifyListeners();
   }
 
@@ -319,6 +391,7 @@ class QuestSession extends ChangeNotifier {
     _settings[tool] = effort == null
         ? current.withoutEffort()
         : current.copyWith(effort: effort);
+    _saveSettings();
     notifyListeners();
   }
 
@@ -330,6 +403,7 @@ class QuestSession extends ChangeNotifier {
   void setAccess(AccessLevel level) {
     if (isBusy || level == _access) return;
     _access = level;
+    _saveSettings();
     notifyListeners();
   }
 
@@ -436,7 +510,13 @@ class QuestSession extends ChangeNotifier {
   final Map<(String, AgentTool), String> _sessionIds = {};
 
   AgentRun? _run;
-  bool get isBusy => _run != null;
+
+  /// True while the role's done_when checks run after a DONE.
+  bool _checking = false;
+  bool get isBusy => _run != null || _checking;
+  bool get isChecking => _checking;
+
+  final CheckRunner _runCheck;
 
   /// The last quest Bernard sent, passed on when a handover happens.
   String? _lastQuest;
@@ -627,7 +707,71 @@ class QuestSession extends ChangeNotifier {
     _lastQuest = quest;
     final tool = _chooseAgent(chat.activeAgent);
     if (tool == null) return null;
-    return _runWithHandovers(tool, quest);
+    return _verify(await _runWithHandovers(tool, quest));
+  }
+
+  /// After STATUS: DONE, runs the role's `done_when` commands in the project
+  /// (no tokens). A failure goes back to the agent with the real output, up
+  /// to the role's `max_retries`; after that the quest counts as NEEDS_FIX.
+  Future<_RunOutcome?> _verify(_RunOutcome? outcome) async {
+    final dir = _projectDir;
+    final checks = role.checks;
+    if (dir == null || checks.isEmpty || chat.isPreview) return outcome;
+    for (var attempt = 0; ; attempt++) {
+      if (outcome == null || !outcome.done) return outcome;
+      final failed = await _runChecks(checks, dir);
+      if (failed == null) return outcome;
+      final agent = role.speaker(chat.activeAgent).name;
+      if (attempt >= role.maxRetries) {
+        _note(
+          '`${failed.command}` still fails after '
+          '${role.maxRetries} ${role.maxRetries == 1 ? 'retry' : 'retries'}, '
+          "so this quest isn't done. Check the output above, or send "
+          '$agent another message.',
+        );
+        return _RunOutcome(
+          hitLimit: outcome.hitLimit,
+          status: RoleStatus.needsFix,
+        );
+      }
+      _note(
+        'Retry ${attempt + 1} of ${role.maxRetries}: '
+        'sending the `${failed.command}` output back to $agent.',
+      );
+      outcome = await _runWithHandovers(chat.activeAgent, retryPrompt(failed));
+    }
+  }
+
+  /// Runs [checks] in order and stops at the first failure, which it returns.
+  Future<CheckResult?> _runChecks(List<String> checks, String dir) async {
+    _checking = true;
+    notifyListeners();
+    try {
+      for (final command in checks) {
+        final result = await _runCheck(command, dir);
+        final seconds = result.duration.inSeconds;
+        if (result.passed) {
+          _note('✓ `$command` passed (${seconds}s)');
+          continue;
+        }
+        _note(
+          '✗ `$command` failed (exit ${result.exitCode}, ${seconds}s)'
+          '${result.output.isEmpty ? '' : '\n${_lastLines(result.output, 12)}'}',
+        );
+        return result;
+      }
+      return null;
+    } finally {
+      _checking = false;
+      notifyListeners();
+    }
+  }
+
+  static String _lastLines(String text, int count) {
+    final lines = text.split('\n');
+    return lines
+        .skip(lines.length > count ? lines.length - count : 0)
+        .join('\n');
   }
 
   /// Whether [tool] is at or above the role's handover threshold. Unknown
