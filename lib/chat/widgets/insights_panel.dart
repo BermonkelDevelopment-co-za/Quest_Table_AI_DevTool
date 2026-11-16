@@ -259,7 +259,7 @@ class _AgentSection extends StatelessWidget {
   }
 }
 
-/// "Usage 38% ▰▰▱▱ resets Nov 16, 1:39am", or "Unknown" with a hint.
+/// A small ring with "Usage 38%" and "resets Nov 16, 1:39am", or a hint when unknown.
 class _Meter extends StatelessWidget {
   const _Meter({
     required this.label,
@@ -292,37 +292,48 @@ class _Meter extends StatelessWidget {
         ? '<1%'
         : '${value.round()}%';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
-        Row(
-          children: [
-            Text(label, style: const TextStyle(fontSize: 13)),
-            const Spacer(),
-            Text(
-              shown,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(999),
-          child: LinearProgressIndicator(
+        SizedBox.square(
+          dimension: 22,
+          child: CircularProgressIndicator(
             value: (value ?? 0) / 100,
-            minHeight: 5,
+            strokeWidth: 3,
+            strokeCap: StrokeCap.round,
             color: color,
             backgroundColor: quest.border,
           ),
         ),
-        const SizedBox(height: 3),
-        Text(
-          value == null ? unknownHint : detail ?? '',
-          style: TextStyle(fontSize: 11.5, color: quest.muted),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(fontSize: 13),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    shown,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                value == null ? unknownHint : detail ?? '',
+                style: TextStyle(fontSize: 11.5, color: quest.muted),
+              ),
+            ],
+          ),
         ),
       ],
     );

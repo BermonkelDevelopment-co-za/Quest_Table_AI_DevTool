@@ -1,10 +1,11 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 15:20
+Last updated by: Claude Code — 2026-11-16 15:45
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Insights usage/context meters are now small rings (CircularProgressIndicator, 22px) instead of bars (2026-11-16). 158 tests pass, analyze clean. Not seen yet: the web preview build is broken since Quest Graph (sqlite3 imports dart:ffi on web), so it needs a look in the Windows app.
 - Automatic handover switch (2026-11-16): Insights panel, under "This quest", toggles `QuestSession.autoHandover` via `setAutoHandover` (on by default, not saved across restarts). Widget test added; 157 tests pass, analyze clean. Not clicked in the real Windows app.
 - Replaced separate character/role menus with one Choose staff menu in composer.dart. Every configured role/provider pair appears with avatar and Name | Role | Provider; selected chip uses the same format. QuestSession.selectStaff sets role/provider together so the model menu and role-change note identify the chosen staff member. Access controls wrap rather than being hidden by the longer label; chip text truncates only when constrained. 34 chat/screen/session tests pass; analyzer clean. This change is source-only: existing open Windows builds still need rebuilding/restarting.
 - Fixed account usage tracking: both tools refresh at app startup without a project, every two minutes while idle, after runs, and from Insights refresh. Codex uses authenticated app-server initialize + account/rateLimits/read (no model turn); displays the most-used primary/secondary window and its reset. Claude uses existing /usage. Failed checks clear stale percentages and show recovery guidance. Codex context reads this quest's rollout token_count record via thread/read path, persists ContextSnapshot window in history, and guards against quest switches during refresh. Before any run, context says Not started. This supersedes earlier notes that Codex usage/context cannot be read.
@@ -165,6 +166,7 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
 5. The app commits after each step (`commit_by: app`) with `handoff: <Role> (<tool>) → <next>`.
 
 ## Gotchas / notes (bugs found, decisions made, things to avoid)
+- `flutter build web --dart-define=QT_PREVIEW=true` FAILS since Quest Graph: sqlite3 pulls in dart:ffi. Fix later with a conditional import stub for lib/graph on web (like lib/terminal/shell.dart) if the preview is still wanted.
 - Decisions: one Developer role (Codex first, Claude backup) plus a Claude-only Legal Advisor. No Planner/QA/Reviewer roles (token cost).
 - Agents run one at a time, never in parallel on the same folder.
 - Start the CLIs directly, never through a shell: `claude.cmd` would mangle prompts with quotes, `&` or `%`.
