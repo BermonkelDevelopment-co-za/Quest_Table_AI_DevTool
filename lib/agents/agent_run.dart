@@ -59,6 +59,7 @@ class AgentCommand {
     AgentSettings settings = const AgentSettings(),
     AccessLevel access = AccessLevel.approveForMe,
     Uri? questGraph,
+    List<String> images = const [],
   }) {
     access = role.accessFor(access);
     final tuning = role.tuningFor(AgentTool.claude);
@@ -100,6 +101,8 @@ class AgentCommand {
       if (settings.effort case final effort?) ...['--effort', effort],
       if (mode != null) ...['--permission-mode', mode],
       if (resumeSessionId != null) ...['--resume', resumeSessionId],
+      for (final dir in {for (final image in images) _folderOf(image)})
+        '--add-dir=$dir',
       if (allowed.isNotEmpty) ...['--allowedTools', allowed.join(',')],
     ], environment: ponytailEnvironment(settings));
   }
@@ -153,6 +156,7 @@ class AgentCommand {
     AgentSettings settings = const AgentSettings(),
     AccessLevel access = AccessLevel.approveForMe,
     Uri? questGraph,
+    List<String> images = const [],
     bool ponytailInstalled = false,
   }) {
     access = role.accessFor(access);
@@ -182,6 +186,7 @@ class AgentCommand {
         '-c',
         'mcp_servers.$questGraphServer.url="$questGraph"',
       ],
+      for (final image in images) '--image=$image',
     ];
     if (resumeSessionId != null) {
       return AgentCommand(executable, [
@@ -204,6 +209,12 @@ class AgentCommand {
         ].join('\n\n'),
       ),
     ]);
+  }
+
+  /// The folder a file is in (either slash).
+  static String _folderOf(String path) {
+    final cut = path.lastIndexOf(RegExp(r'[\\/]'));
+    return cut > 0 ? path.substring(0, cut) : path;
   }
 
   /// Claude Code's task-list tools (and ToolSearch, which loads them). They

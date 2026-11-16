@@ -27,7 +27,8 @@ class TaskCard {
     this.agent,
     this.questId,
     this.badge,
-  });
+    List<String>? photos,
+  }) : photos = photos ?? [];
 
   final String id;
   String title;
@@ -43,10 +44,20 @@ class TaskCard {
   /// "Queued", "Needs fix", "Blocked" or "Not finished".
   String? badge;
 
+  /// Full paths of attached photos (copies kept by the board).
+  final List<String> photos;
+
   static const queued = 'Queued';
 
-  /// What the agent gets when the card is started.
-  String get prompt => text.trim().isEmpty ? title : '$title\n\n${text.trim()}';
+  /// What the agent gets when the card is started. Photos are listed by
+  /// path; the app also attaches them to the run (see QuestSession).
+  String get prompt => [
+    title,
+    if (text.trim().isNotEmpty) text.trim(),
+    if (photos.isNotEmpty)
+      'Photos for this task (look at them before you start):\n'
+          '${photos.map((p) => '- $p').join('\n')}',
+  ].join('\n\n');
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -56,6 +67,7 @@ class TaskCard {
     if (agent != null) 'agent': agent!.name,
     if (questId != null) 'questId': questId,
     if (badge != null) 'badge': badge,
+    if (photos.isNotEmpty) 'photos': photos,
   };
 
   static TaskCard? fromJson(Object? json) {
@@ -74,14 +86,27 @@ class TaskCard {
       agent: AgentTool.values.where((t) => t.name == json['agent']).firstOrNull,
       questId: json['questId'] is String ? json['questId'] as String : null,
       badge: json['badge'] is String ? json['badge'] as String : null,
+      photos: [
+        if (json['photos'] case final List list)
+          for (final p in list)
+            if (p is String) p,
+      ],
     );
   }
 }
 
 /// One project's task board. Every change is saved straight away.
 class Board extends ChangeNotifier {
-  Board({List<TaskCard>? cards, this.autoStart = false, this.onSave})
-    : cards = cards ?? [];
+  Board({
+    List<TaskCard>? cards,
+    this.autoStart = false,
+    this.onSave,
+    this.photoDir,
+  }) : cards = cards ?? [];
+
+  /// Where attached photos are copied to; null keeps the original paths
+  /// (tests, web preview).
+  final Directory? photoDir;
 
   /// Done only keeps this many cards; older ones are dropped (their quests
   /// stay in the history).
@@ -129,6 +154,7 @@ class Board extends ChangeNotifier {
       if (done.length > doneLimit) {
         for (final old in done.take(done.length - doneLimit)) {
           cards.remove(old);
+          _deletePhotos(old);
         }
       }
     }
@@ -137,7 +163,56 @@ class Board extends ChangeNotifier {
 
   void remove(TaskCard card) {
     cards.remove(card);
+    _deletePhotos(card);
     changed();
+  }
+
+  /// Attaches the photo at [source]: copied into [photoDir] so it still works
+  /// if the original moves. False when it couldn't be read.
+  bool addPhoto(TaskCard card, String source) {
+    var path = source;
+    final dir = photoDir;
+    if (dir != null) {
+      try {
+        dir.createSync(recursive: true);
+        final dot = source.lastIndexOf('.');
+        final ext = dot > source.lastIndexOf(RegExp(r'[\\/]'))
+            ? source.substring(dot).toLowerCase()
+            : '';
+        path =
+            '${dir.path}${Platform.pathSeparator}'
+            '${card.id}-${DateTime.now().microsecondsSinceEpoch}$ext';
+        File(source).copySync(path);
+      } on FileSystemException {
+        return false;
+      }
+    }
+    card.photos.add(path);
+    changed();
+    return true;
+  }
+
+  void removePhoto(TaskCard card, String path) {
+    card.photos.remove(path);
+    _deleteCopy(path);
+    changed();
+  }
+
+  void _deletePhotos(TaskCard card) {
+    for (final path in card.photos) {
+      _deleteCopy(path);
+    }
+  }
+
+  /// Deletes [path] only if it's one of the board's own copies.
+  void _deleteCopy(String path) {
+    final dir = photoDir;
+    if (dir == null || !path.startsWith(dir.path)) return;
+    try {
+      File(path).deleteSync();
+    } on FileSystemException {
+      // Already gone or in use: harmless.
+    }
   }
 
   void setAutoStart(bool on) {
@@ -156,9 +231,14 @@ class Board extends ChangeNotifier {
     'cards': [for (final card in cards) card.toJson()],
   };
 
-  static Board fromJson(Object? json, {void Function(Board board)? onSave}) {
+  static Board fromJson(
+    Object? json, {
+    void Function(Board board)? onSave,
+    Directory? photoDir,
+  }) {
     final map = json is Map ? json : const {};
     return Board(
+      photoDir: photoDir,
       autoStart: map['autoStart'] == true,
       cards: [
         if (map['cards'] case final List list)
@@ -205,8 +285,13 @@ class FileBoardStore implements BoardStore {
     } on Object {
       json = null; // a broken file starts an empty board instead of crashing
     }
+    final name = file.uri.pathSegments.last.replaceAll('.json', '');
     return Board.fromJson(
       json,
+      photoDir: Directory(
+        '${dir.path}${Platform.pathSeparator}photos'
+        '${Platform.pathSeparator}$name',
+      ),
       onSave: (board) {
         dir.createSync(recursive: true);
         file.writeAsStringSync(jsonEncode(board.toJson()));

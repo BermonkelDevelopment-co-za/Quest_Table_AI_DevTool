@@ -262,6 +262,7 @@ class QuestSession extends ChangeNotifier {
     hrSelected = false;
     selectStaff(dev, tool);
     board.move(card, BoardColumn.inProgress);
+    _photosForNextRun = card.photos;
     final outcome = await _send(card.prompt);
     card.questId = _questId;
     if (board.cards.contains(card)) {
@@ -596,6 +597,9 @@ class QuestSession extends ChangeNotifier {
       AgentTool.values.fold(0, (sum, tool) => sum + chat.stats(tool).fileEdits);
 
   final CheckRunner _runCheck;
+
+  /// Photos of the board card being started, attached to its first run.
+  List<String> _photosForNextRun = const [];
 
   /// Runs one command in a folder (checks, Spellbook spells). A passing fake
   /// in tests with fake agents.
@@ -1049,6 +1053,9 @@ class QuestSession extends ChangeNotifier {
 
     final key = (role.name, tool);
     final resumeId = _sessionIds[key];
+    // A card's photos go with its first run only.
+    final photos = _photosForNextRun;
+    _photosForNextRun = const [];
     final briefed = await _withGraphContext(tool, prompt);
     final command = switch (tool) {
       AgentTool.claude => AgentCommand.claude(
@@ -1059,6 +1066,7 @@ class QuestSession extends ChangeNotifier {
         settings: settingsFor(tool),
         access: _access,
         questGraph: questGraphFor(tool) ? _mcp?.url : null,
+        images: photos,
       ),
       AgentTool.codex => AgentCommand.codex(
         executable: executable,
@@ -1068,6 +1076,7 @@ class QuestSession extends ChangeNotifier {
         settings: settingsFor(tool),
         access: _access,
         questGraph: questGraphFor(tool) ? _mcp?.url : null,
+        images: photos,
         ponytailInstalled: _ponytail.forTool(tool),
       ),
     };

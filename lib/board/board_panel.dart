@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../chat/chat_item.dart';
@@ -88,58 +91,177 @@ Future<void> startCardWithConfirm(
   await session.startCard(card, tool);
 }
 
-/// Adds or edits a card. Returns (title, text), or null when cancelled.
-Future<(String, String)?> _editCard(
+/// Adds or edits a card. Returns (title, text, photos), or null when
+/// cancelled. Photos are file paths: the card's own plus newly picked ones.
+Future<(String, String, List<String>)?> _editCard(
   BuildContext context, {
   String title = '',
   String text = '',
+  List<String> photos = const [],
   required String heading,
 }) {
   final titleField = TextEditingController(text: title);
   final textField = TextEditingController(text: text);
-  return showDialog<(String, String)>(
+  final picked = [...photos];
+  return showDialog<(String, String, List<String>)>(
     context: context,
-    builder: (context) {
-      void save() {
-        if (titleField.text.trim().isEmpty) return;
-        Navigator.pop(context, (titleField.text.trim(), textField.text.trim()));
-      }
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        void save() {
+          if (titleField.text.trim().isEmpty) return;
+          Navigator.pop(context, (
+            titleField.text.trim(),
+            textField.text.trim(),
+            picked,
+          ));
+        }
 
-      return AlertDialog(
-        title: Text(heading),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: titleField,
-                autofocus: true,
-                decoration: const InputDecoration(labelText: 'Task'),
-                onSubmitted: (_) => save(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: textField,
-                minLines: 3,
-                maxLines: 8,
-                decoration: const InputDecoration(
-                  labelText: 'Details or requirements (optional)',
-                ),
+        Future<void> addPhotos() async {
+          final files = await openFiles(
+            acceptedTypeGroups: const [
+              XTypeGroup(
+                label: 'Images',
+                extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'],
               ),
             ],
+          );
+          setState(() => picked.addAll(files.map((f) => f.path)));
+        }
+
+        return AlertDialog(
+          title: Text(heading),
+          content: SizedBox(
+            width: 460,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: titleField,
+                  autofocus: true,
+                  decoration: const InputDecoration(labelText: 'Task'),
+                  onSubmitted: (_) => save(),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: textField,
+                  minLines: 3,
+                  maxLines: 8,
+                  decoration: const InputDecoration(
+                    labelText: 'Details or requirements (optional)',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final path in picked)
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          _PhotoThumb(path, size: 64),
+                          Positioned(
+                            right: -8,
+                            top: -8,
+                            child: IconButton.filledTonal(
+                              tooltip: 'Remove photo',
+                              iconSize: 14,
+                              visualDensity: VisualDensity.compact,
+                              onPressed: () =>
+                                  setState(() => picked.remove(path)),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ),
+                        ],
+                      ),
+                    OutlinedButton.icon(
+                      onPressed: addPhotos,
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: Text(picked.isEmpty ? 'Add photos' : 'Add more'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(onPressed: save, child: const Text('Save')),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// A photo as a small rounded thumbnail; click to see it large.
+class _PhotoThumb extends StatelessWidget {
+  const _PhotoThumb(this.path, {this.size = 36});
+
+  final String path;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return Tooltip(
+      message: 'View photo',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(6),
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (context) => Dialog(
+            child: Stack(
+              children: [
+                InteractiveViewer(
+                  child: Image.file(
+                    File(path),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Text('This photo is missing.'),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: 4,
+                  top: 4,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Image.file(
+            File(path),
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            cacheWidth: (size * dpr).round(),
+            semanticLabel: 'Task photo',
+            errorBuilder: (_, _, _) => Container(
+              width: size,
+              height: size,
+              color: quest.codeBackground,
+              child: Icon(Icons.broken_image_outlined, color: quest.muted),
+            ),
           ),
-          FilledButton(onPressed: save, child: const Text('Save')),
-        ],
-      );
-    },
-  );
+        ),
+      ),
+    );
+  }
 }
 
 /// The dev team's board. Slides up above the prompt bar while the Branch
@@ -391,7 +513,11 @@ class _BoardColumnView extends StatelessWidget {
 
   Future<void> _add(BuildContext context) async {
     final result = await _editCard(context, heading: 'New task');
-    if (result != null) board.add(result.$1, text: result.$2, column: column);
+    if (result == null) return;
+    final card = board.add(result.$1, text: result.$2, column: column);
+    for (final photo in result.$3) {
+      board.addPhoto(card, photo);
+    }
   }
 
   @override
@@ -529,11 +655,18 @@ class _CardTile extends StatelessWidget {
       heading: 'Edit task',
       title: card.title,
       text: card.text,
+      photos: card.photos,
     );
     if (result == null) return;
     card
       ..title = result.$1
       ..text = result.$2;
+    for (final gone in [...card.photos]) {
+      if (!result.$3.contains(gone)) board.removePhoto(card, gone);
+    }
+    for (final photo in result.$3) {
+      if (!card.photos.contains(photo)) board.addPhoto(card, photo);
+    }
     board.changed();
   }
 
@@ -577,6 +710,25 @@ class _CardTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: quest.muted),
                       ),
+                    if (card.photos.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final path in card.photos.take(3))
+                            _PhotoThumb(path),
+                          if (card.photos.length > 3)
+                            Text(
+                              '+${card.photos.length - 3}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: quest.muted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     if (badge != null || agent != null) ...[
                       const SizedBox(height: 5),
                       Row(
