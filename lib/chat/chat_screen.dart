@@ -8,6 +8,7 @@ import '../agents/status_line.dart';
 import '../board/board.dart';
 import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
+import '../game/runner_strip.dart';
 import '../hr/hr_panel.dart';
 import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
@@ -283,7 +284,9 @@ class _ChatScreenState extends State<ChatScreen> {
                     ],
                     // Once the chat has started, the little wizard leaves the
                     // start card and strolls along the top of the prompt bar.
-                    if (!_showStartCard)
+                    if (_session.gameOn)
+                      _windowCenteredGame()
+                    else if (!_showStartCard)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Transform.translate(
@@ -384,6 +387,15 @@ class _ChatScreenState extends State<ChatScreen> {
       child: child,
     );
   }
+
+  /// Stimulation I, standing on the prompt bar like the wizard does.
+  Widget _windowCenteredGame() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: Transform.translate(
+      offset: const Offset(0, 5),
+      child: RunnerStrip(session: _session),
+    ),
+  );
 
   /// Nothing asked yet (no project, or a new quest).
   bool get _showStartCard =>
@@ -586,7 +598,7 @@ class _Header extends StatelessWidget {
                   const SizedBox(width: 6),
                   SpellbookButton(
                     session: session,
-                    enabled: tab == _Tab.quests && !session.isBusy,
+                    enabled: tab == _Tab.quests,
                   ),
                   IconButton(
                     tooltip: terminalOpen

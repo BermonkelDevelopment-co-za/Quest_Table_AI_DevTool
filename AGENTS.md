@@ -94,6 +94,9 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `lib/spellbook/`: the Spellbook (book icon in the header): tools that run fixed commands in the app, no agent.
   `new_project.dart` (`NewProject`: Flutter = `flutter create --org … <name>`, React = `npx --yes create-vite@6 <name> --template react-ts|react` + `npm install`; then `git init`; name/org checks),
   `spellbook.dart` (menu + dialog; uses `QuestSession.commandRunner`, the same runner as the checks).
+- `lib/game/`: Stimulation I (`/castStimulation_I`): `runner_game.dart` (pure rules: jump, gravity, bugs/failed
+  builds, score, speed-up) and `runner_strip.dart` (the wizard running on top of the prompt bar; click or ↑ to jump;
+  best score saved as `gameBest` in settings.json). Playable while agents work (`Spell.whileBusy`).
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),

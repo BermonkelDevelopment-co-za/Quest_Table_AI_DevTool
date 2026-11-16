@@ -74,8 +74,11 @@ class _ComposerState extends State<Composer> {
     final text = _controller.text.trim();
     // "/spell-name" casts a Spellbook spell instead of messaging an agent;
     // it works without a project too (e.g. /new-flutter-app).
-    final matches = spellsFor(text);
-    if (matches.isNotEmpty && !_running) {
+    final matches = [
+      for (final spell in spellsFor(text))
+        if (!_running || spell.whileBusy) spell,
+    ];
+    if (matches.isNotEmpty) {
       _cast(matches.first);
       return;
     }
@@ -153,7 +156,10 @@ class _ComposerState extends State<Composer> {
     final agent = chat.activeAgent;
     final speaker = role.speaker(agent);
     final manager = _session.officeSelected;
-    final matches = _running ? const <Spell>[] : spellsFor(_controller.text);
+    final matches = [
+      for (final spell in spellsFor(_controller.text))
+        if (!_running || spell.whileBusy) spell,
+    ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,

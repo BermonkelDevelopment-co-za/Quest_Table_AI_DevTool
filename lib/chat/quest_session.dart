@@ -78,6 +78,24 @@ class QuestSession extends ChangeNotifier {
     _restoreSettings();
   }
 
+  /// Stimulation I is showing on the prompt bar.
+  bool gameOn = false;
+
+  /// Best Stimulation I score, saved with the settings.
+  int gameBest = 0;
+
+  void setGameOn(bool on) {
+    gameOn = on;
+    notifyListeners();
+  }
+
+  void recordGameScore(int score) {
+    if (score <= gameBest) return;
+    gameBest = score;
+    _saveSettings();
+    notifyListeners();
+  }
+
   /// Light, dark, or following Windows (the default).
   ThemeMode themeMode = ThemeMode.system;
 
@@ -126,6 +144,7 @@ class QuestSession extends ChangeNotifier {
     themeMode =
         ThemeMode.values.where((m) => m.name == saved['theme']).firstOrNull ??
         ThemeMode.system;
+    if (saved['gameBest'] case final int best) gameBest = best;
   }
 
   void _saveSettings() => settingsStore?.save({
@@ -141,6 +160,7 @@ class QuestSession extends ChangeNotifier {
     'access': _access.name,
     'autoHandover': autoHandover,
     'theme': themeMode.name,
+    'gameBest': gameBest,
   });
 
   final ChatController chat;

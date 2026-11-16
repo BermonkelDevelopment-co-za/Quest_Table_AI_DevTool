@@ -16,7 +16,11 @@ class Spell {
     required this.description,
     required this.icon,
     required this.cast,
+    this.whileBusy = false,
   });
+
+  /// Can be cast while an agent is working (e.g. the game).
+  final bool whileBusy;
 
   /// Typed after "/" in the prompt bar, e.g. `castConjureFlutter`. Every spell
   /// starts with `cast`, so `/cast` lists them all.
@@ -45,13 +49,21 @@ final spells = <Spell>[
     cast: (context, session) =>
         showNewProjectDialog(context, session, ProjectKind.react),
   ),
+  Spell(
+    slash: 'castStimulation_I',
+    label: 'Stimulation I',
+    description: 'The wizard runs on the prompt bar while agents work',
+    icon: Icons.sports_esports_outlined,
+    whileBusy: true,
+    cast: (context, session) => session.setGameOn(true),
+  ),
 ];
 
 /// The spells matching what's typed in the prompt bar, ignoring case:
 /// the start of the name ("/castCon") or of any word in it ("/flutter",
 /// "/conjure"). Empty unless the text is a single "/word".
 List<Spell> spellsFor(String text) {
-  final match = RegExp(r'^/([A-Za-z0-9-]*)$').firstMatch(text.trim());
+  final match = RegExp(r'^/([A-Za-z0-9_-]*)$').firstMatch(text.trim());
   if (match == null) return const [];
   final typed = match.group(1)!.toLowerCase();
   return [
@@ -94,7 +106,7 @@ class SpellbookButton extends StatelessWidget {
         for (final spell in spells)
           MenuItemButton(
             leadingIcon: Icon(spell.icon, size: 20),
-            onPressed: session.isBusy
+            onPressed: session.isBusy && !spell.whileBusy
                 ? null
                 : () => spell.cast(context, session),
             child: Padding(
