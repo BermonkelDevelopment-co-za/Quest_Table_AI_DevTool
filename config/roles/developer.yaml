@@ -51,7 +51,7 @@ tuning:
     sandbox: workspace-write
     reasoning_effort: medium
     extra_instructions: |
-      When the app tells you usage is running low, finish your current action and run $handoff.
+      When the app tells you usage is running low, finish your current step and stop; the app writes the handoff.
   claude:
     permission_mode: acceptEdits
     allowed_tools: [Read, Glob, Grep, Edit, Write, "Bash(flutter *)", "Bash(dart *)", "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)"]

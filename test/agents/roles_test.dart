@@ -102,4 +102,16 @@ void main() {
     );
     expect(env['PATH'], r'C:\a');
   });
+
+  test('every role is told the app handles handoffs and commits', () {
+    for (final file in ['developer.yaml', 'qa.yaml', 'security.yaml']) {
+      final role = _load(file);
+      for (final tool in role.order) {
+        final text = role.instructionsFor(tool);
+        expect(text, contains("don't run the handoff skill"), reason: file);
+        expect(text, isNot(contains('update HANDOFF.md')), reason: file);
+        expect(text, isNot(contains(r'run $handoff')), reason: file);
+      }
+    }
+  });
 }
