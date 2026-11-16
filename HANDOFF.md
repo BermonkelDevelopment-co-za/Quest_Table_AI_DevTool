@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 09:49
+Last updated by: Claude Code — 2026-11-16 09:59
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -81,7 +81,16 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   usage refresh. `RoleConfig.handoverAt(tool)` (default 90). 118 tests pass, analyzer clean, Windows build works.
   Not yet tried with real agents. Known limit: if a usage refresh is already running when a run ends, the
   decision uses the previous number. No UI toggle for `autoHandover` yet.
-  NEXT: Step 3, structured handoff written by the app (see the plan doc).
+- STEP 3 DONE: the app writes its own structured handoff at every handover (automatic or the card button).
+  `lib/handoff/handoff_report.dart` (`HandoffReport.toMarkdown()`, `withHandoffSection()` puts it between
+  `<!-- quest-table:handoff:start/end -->` under the first heading of the project's HANDOFF.md, replacing the
+  previous app section and keeping the agents' text) and `lib/handoff/git_tools.dart` (`commitHandoff()`: commits
+  everything as `handoff: Codey (Codex) → Clyde (Claude)`, but not when untracked .env/key files would be included,
+  not when nothing changed, not outside a git repo). `QuestSession._writeHandoff()` collects quest, from/to, reason,
+  objective, latest reply, STATUS, last test/analyze command (as the agent ran it, not re-run), changed files,
+  branch, `git status --short`, `git diff HEAD --stat`; the same text goes into the continuation prompt.
+  126 tests pass, Windows build works. Not yet seen on a real handover.
+  NEXT: Step 4, Quest Graph foundation (see the plan doc).
 0. First verify the terminal in the actual Windows app: open it with the header icon or Ctrl+backtick, type Get-Location, check tabs, hide/reopen, and resize. This is the explicit unfinished check from Claude's screenshot.
 0. Bernard: open the ChatGPT tab in the Windows app and log in; check that the login survives a restart.
 1. Bernard: run `flutter run -d windows`, choose a project folder, send a small quest to Claude, and try Stop.

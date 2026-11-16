@@ -71,7 +71,7 @@ Needed to measure everything after it. *Small.*
 after a run that crossed 90%, hand over automatically. Both above 90% → pause with reset times.
 Reuses the existing continuation prompt and limit card. *Small to medium.*
 
-**Step 3: Structured handoff from the app.** At each handover the app writes a section with the
+**Step 3: Structured handoff from the app. DONE (2026-11-16).** At each handover the app writes a section with the
 quest id, from/to, objective, `git status` and `git diff --stat`, files changed (already tracked as
 outputs), last STATUS and the last test result, into `HANDOFF.md`, then commits. *Medium.*
 

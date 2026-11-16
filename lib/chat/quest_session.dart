@@ -11,6 +11,8 @@ import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
+import '../handoff/git_tools.dart';
+import '../handoff/handoff_report.dart';
 import '../history/quest_store.dart';
 import '../roles/role_config.dart';
 import 'chat_controller.dart';
@@ -27,12 +29,14 @@ class QuestSession extends ChangeNotifier {
     this.starter,
     BranchReader? branchReader,
     FileOpener? fileOpener,
+    GitRunner? gitRunner,
     this.store,
     List<ModelOption>? codexModels,
     CodexUsageReader? codexUsageReader,
   }) : codexModels = codexModels ?? codexModelsFromCache(null),
        roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
+       _git = gitRunner ?? runGit,
        _openFile = fileOpener ?? _openWithWindows,
        _codexUsageReader =
            codexUsageReader ??
@@ -182,6 +186,88 @@ class QuestSession extends ChangeNotifier {
   String? get questId => _questId;
   final BranchReader _readBranch;
   final FileOpener _openFile;
+  final GitRunner _git;
+
+  /// Writes Quest Table's handoff into the project's HANDOFF.md, commits the
+  /// work so far, and returns the handoff text for the next agent's prompt.
+  /// Null in the preview or without a project.
+  Future<String?> _writeHandoff({
+    required AgentTool from,
+    required AgentTool to,
+    required String reason,
+    required String quest,
+  }) async {
+    final dir = _projectDir;
+    if (dir == null || chat.isPreview) return null;
+    final stats = chat.stats(from);
+    final fromName = '${role.speaker(from).name} (${from.label})';
+    final toName = '${role.speaker(to).name} (${to.label})';
+
+    final status = await _git(dir, ['status', '--short']);
+    var diff = await _git(dir, ['diff', 'HEAD', '--stat']);
+    if (!diff.ok) diff = await _git(dir, ['diff', '--stat']); // no commits yet
+    final report = HandoffReport(
+      project: projectName ?? dir,
+      questId: _questId,
+      questTitle: questTitle(quest),
+      from: fromName,
+      to: toName,
+      reason: reason,
+      objective: quest,
+      time: DateTime.now(),
+      lastReply: chat.items.reversed
+          .whereType<AgentReply>()
+          .where((reply) => reply.agent == from)
+          .firstOrNull
+          ?.text,
+      lastStatus: stats.lastFailed == true
+          ? 'the last run failed'
+          : switch (stats.lastStatus) {
+              RoleStatus.done => 'DONE',
+              RoleStatus.needsFix => 'NEEDS_FIX',
+              RoleStatus.blocked => 'BLOCKED',
+              null => null,
+            },
+      changedFiles: [
+        for (final path in stats.outputs)
+          displayOutputPath(path, projectDir: dir),
+      ],
+      branch: _branch,
+      gitStatus: status.ok ? status.output : null,
+      diffStat: diff.ok ? diff.output : null,
+      lastCheck: _lastCheck(from),
+    ).toMarkdown();
+
+    final file = File('$dir${Platform.pathSeparator}HANDOFF.md');
+    try {
+      final existing = file.existsSync() ? file.readAsStringSync() : null;
+      file.writeAsStringSync(withHandoffSection(existing, report));
+    } on FileSystemException catch (error) {
+      _note("Couldn't write HANDOFF.md: ${error.message}");
+      return report;
+    }
+    _note(await commitHandoff(_git, dir, 'handoff: $fromName → $toName'));
+    return report;
+  }
+
+  /// The last test or analyze command [tool] ran in this quest, and whether
+  /// it passed (as the agent ran it; the app doesn't re-run it).
+  String? _lastCheck(AgentTool tool) {
+    for (final item in chat.items.reversed) {
+      if (item is! StepGroup || item.agent != tool) continue;
+      for (final step in item.steps.reversed) {
+        final command = '${step.use.input['command'] ?? ''}';
+        if (!RegExp(r'\b(test|analyze)\b').hasMatch(command)) continue;
+        final result = step.isRunning
+            ? 'did not finish'
+            : step.failed
+            ? 'failed'
+            : 'passed';
+        return '`$command` $result';
+      }
+    }
+    return null;
+  }
 
   String? _branch;
   String? _branchDir;
@@ -410,17 +496,24 @@ class QuestSession extends ChangeNotifier {
       }
       final next = current.other;
       if (!canHandOver(current) || _atThreshold(next)) return;
-      _recordHandover(
-        from: current,
-        to: next,
-        reason: outcome.hitLimit
-            ? '${role.speaker(current).name} ran out of usage'
-            : '${_usageText(current)}, over the '
-                  '${role.handoverAt(current).round()}% limit',
-      );
+      final reason = outcome.hitLimit
+          ? '${role.speaker(current).name} ran out of usage'
+          : '${_usageText(current)}, over the '
+                '${role.handoverAt(current).round()}% limit';
+      _recordHandover(from: current, to: next, reason: reason);
       final quest = _lastQuest;
       if (quest == null) return;
-      nextPrompt = continuationPrompt(from: current, quest: quest);
+      final handoff = await _writeHandoff(
+        from: current,
+        to: next,
+        reason: reason,
+        quest: quest,
+      );
+      nextPrompt = continuationPrompt(
+        from: current,
+        quest: quest,
+        handoff: handoff,
+      );
       current = next;
     }
   }
@@ -473,7 +566,16 @@ class QuestSession extends ChangeNotifier {
     _recordHandover(from: from, to: to, reason: reason);
     final quest = _lastQuest;
     if (quest != null && _projectDir != null && !chat.isPreview) {
-      await _runWithHandovers(to, continuationPrompt(from: from, quest: quest));
+      final handoff = await _writeHandoff(
+        from: from,
+        to: to,
+        reason: reason,
+        quest: quest,
+      );
+      await _runWithHandovers(
+        to,
+        continuationPrompt(from: from, quest: quest, handoff: handoff),
+      );
     }
   }
 
@@ -703,8 +805,14 @@ Future<void> _openWithWindows(String path) async {
 }
 
 /// What the next tool is told when it takes over a quest.
-String continuationPrompt({required AgentTool from, required String quest}) =>
+String continuationPrompt({
+  required AgentTool from,
+  required String quest,
+  String? handoff,
+}) =>
     'You are taking over this quest from ${from.label}, which stopped before '
     'finishing (it ran out of usage). Read HANDOFF.md, then run `git status` '
     'and `git diff` to see the unfinished work, and continue from there.\n\n'
-    'The original quest was:\n\n$quest';
+    'The original quest was:\n\n$quest'
+    '${handoff == null ? '' : '\n\nQuest Table wrote this handoff (also at the '
+              'top of HANDOFF.md):\n\n$handoff'}';

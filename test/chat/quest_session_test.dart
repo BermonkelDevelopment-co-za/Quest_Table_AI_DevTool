@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:quest_table/agents/agent_settings.dart';
 import 'package:quest_table/agents/codex/codex_usage.dart';
+import 'package:quest_table/handoff/git_tools.dart';
 import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/chat/chat_controller.dart';
@@ -44,9 +45,71 @@ void main() {
       fileOpener: (path) async => opened.add(path),
       // No real Codex app-server in tests: usage stays unknown.
       codexUsageReader: (exe, thread) async => CodexUsage(null, null),
+      // No real git either: these project folders don't exist.
+      gitRunner: (dir, args) async => const GitResult(128, 'not a repo'),
     );
     return (session, starter);
   }
+
+  test(
+    'a handover writes HANDOFF.md, commits, and briefs the next agent',
+    () async {
+      final project = Directory.systemTemp.createTempSync('qt_handoff_');
+      addTearDown(() => project.deleteSync(recursive: true));
+      File(
+        '${project.path}/HANDOFF.md',
+      ).writeAsStringSync('# Handoff\nNotes from the agents.\n');
+      final gitCalls = <List<String>>[];
+      final starter = FakeStarter(realisticTools);
+      final session = QuestSession(
+        chat: ChatController(role: role),
+        roles: [role, legal],
+        locator: FakeLocator(),
+        starter: starter.start,
+        branchReader: (dir) async => 'main',
+        codexUsageReader: (exe, thread) async => CodexUsage(null, null),
+        gitRunner: (dir, args) async {
+          gitCalls.add(args);
+          return switch (args.first) {
+            'status' => const GitResult(0, ' M lib/settings.dart'),
+            'diff' => const GitResult(0, ' lib/settings.dart | 4 ++'),
+            'rev-parse' => const GitResult(0, 'abc1234'),
+            _ => const GitResult(0, ''),
+          };
+        },
+      );
+
+      session.openProject(project.path);
+      await session.send('Add a settings screen'); // Codey hits his limit
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final handoff = File('${project.path}/HANDOFF.md').readAsStringSync();
+      expect(handoff, contains('## Quest Table handoff (automatic)'));
+      expect(handoff, contains('- From: Codey (Codex) → To: Clyde (Claude)'));
+      expect(handoff, contains(' M lib/settings.dart'));
+      expect(handoff, contains('Notes from the agents.'));
+      expect(
+        gitCalls,
+        anyElement(
+          equals(['commit', '-m', 'handoff: Codey (Codex) → Clyde (Claude)']),
+        ),
+      );
+      expect(
+        session.chat.items.whereType<SystemNote>().map((n) => n.text),
+        contains('Committed abc1234: handoff: Codey (Codex) → Clyde (Claude)'),
+      );
+
+      final clydePrompt = starter.started
+          .lastWhere(
+            (p) =>
+                p.executable == 'claude.exe' && !p.arguments.contains('/usage'),
+          )
+          .arguments[1];
+      expect(clydePrompt, contains('taking over this quest from Codex'));
+      expect(clydePrompt, contains('## Quest Table handoff (automatic)'));
+      expect(clydePrompt, contains('- Why: Codey ran out of usage'));
+    },
+  );
 
   /// Lets background work (like the usage refresh) finish.
   Future<void> settle() =>
