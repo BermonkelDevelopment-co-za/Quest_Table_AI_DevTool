@@ -262,4 +262,33 @@ void main() {
       expect(find.textContaining('2 tasks waiting'), findsOneWidget);
     },
   );
+
+  testWidgets('without a project: the start card, and Merlin asks for one', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final session = QuestSession(
+      chat: ChatController(role: _dev),
+      roles: const [_dev, _legal],
+      locator: FakeLocator(),
+      starter: FakeStarter((_, _) => FakeProcess()).start,
+      boardStore: MemoryBoardStore(),
+      manager: const BoardManager(name: 'Merlin Merge', short: 'Merlin'),
+    );
+    await tester.pumpWidget(QuestTableApp(session: session));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No project yet'), findsOneWidget);
+    expect(find.text('Choose a folder to work in'), findsOneWidget);
+
+    session.selectManager();
+    await tester.pumpAndSettle();
+    expect(session.managerSelected, isTrue);
+    expect(
+      find.textContaining('Open a project folder to see it').hitTestable(),
+      findsOneWidget,
+    );
+  });
 }

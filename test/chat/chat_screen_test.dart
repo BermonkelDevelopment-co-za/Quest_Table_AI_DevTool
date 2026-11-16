@@ -9,6 +9,7 @@ import 'package:quest_table/chat/chat_item.dart';
 import 'package:quest_table/chat/demo_conversation.dart';
 import 'package:quest_table/chat/quest_session.dart';
 import 'package:quest_table/chat/widgets/insights_panel.dart';
+import 'package:quest_table/chat/widgets/quest_sidebar.dart';
 import 'package:quest_table/main.dart';
 import 'package:quest_table/roles/role_config.dart';
 
@@ -284,14 +285,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New quest'), findsOneWidget);
     expect(find.text('Open project…'), findsOneWidget);
-    expect(find.text('pigeon_pedigree_pro'), findsOneWidget);
-    expect(find.text('quest_table'), findsOneWidget);
+    Finder inSidebar(String text) => find.descendant(
+      of: find.byType(QuestSidebar),
+      matching: find.text(text),
+    );
+    expect(inSidebar('pigeon_pedigree_pro'), findsOneWidget);
+    expect(inSidebar('quest_table'), findsOneWidget);
     // Under its project and in Recents.
     expect(find.text('Build the pedigree scanner'), findsNWidgets(2));
     expect(find.text('Recents'), findsOneWidget);
 
     // Clicking a project opens it.
-    await tester.tap(find.text('quest_table'));
+    await tester.tap(inSidebar('quest_table'));
     await tester.pumpAndSettle();
     expect(session.projectDir, r'C:\flutterapps\quest_table');
 

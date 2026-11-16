@@ -149,11 +149,15 @@ class BoardPanel extends StatefulWidget {
     required this.session,
     required this.open,
     required this.maxHeight,
+    this.onOpenProject,
     super.key,
   });
 
   final QuestSession session;
   final bool open;
+
+  /// Opens the folder picker; used when no project is open yet.
+  final VoidCallback? onOpenProject;
 
   /// How tall it may get, so the chat keeps a few lines.
   final double maxHeight;
@@ -175,17 +179,19 @@ class _BoardPanelState extends State<BoardPanel> {
         : widget.maxHeight;
     final height = _height.clamp(_minHeight, maxHeight);
     final board = _session.board;
+    // Without a project there's no board yet: a short note instead.
+    final shown = board == null ? 96.0 : height;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      height: widget.open && board != null ? height : 0,
+      height: widget.open ? shown : 0,
       child: ClipRect(
         child: OverflowBox(
           alignment: Alignment.topCenter,
-          minHeight: height,
-          maxHeight: height,
+          minHeight: shown,
+          maxHeight: shown,
           child: board == null
-              ? const SizedBox()
+              ? _noProject(context)
               : Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
                   child: Column(
@@ -198,6 +204,31 @@ class _BoardPanelState extends State<BoardPanel> {
                   ),
                 ),
         ),
+      ),
+    );
+  }
+
+  Widget _noProject(BuildContext context) {
+    final manager = _session.manager;
+    return Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ManagerAvatar(manager, size: 40),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              '${manager.short} keeps one board per project. '
+              'Open a project folder to see it.',
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+          const SizedBox(width: 12),
+          FilledButton.tonal(
+            onPressed: widget.onOpenProject,
+            child: const Text('Open project'),
+          ),
+        ],
       ),
     );
   }

@@ -15,6 +15,7 @@ import 'widgets/chat_entries.dart';
 import 'widgets/composer.dart';
 import 'widgets/insights_panel.dart';
 import 'widgets/quest_sidebar.dart';
+import 'widgets/start_card.dart';
 import 'widgets/limit_card.dart';
 import 'widgets/message_markdown.dart';
 import 'widgets/step_group_tile.dart';
@@ -182,21 +183,26 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (context, constraints) => Column(
         children: [
           Expanded(
-            // Reversed so the chat opens at the newest message and stays
-            // there as new messages arrive.
-            child: ListView(
-              reverse: true,
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              children: [
-                for (final entry in _entries(context).reversed)
-                  _centered(
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 7),
-                      child: entry,
-                    ),
+            // Nothing asked yet (no project, or a new quest): the start card.
+            // Otherwise the chat, reversed so it opens at the newest message
+            // and stays there as new messages arrive.
+            child:
+                !_chat.items.any((item) => item is UserPrompt) &&
+                    !_session.isBusy
+                ? StartCard(session: _session, onChooseFolder: _pickProject)
+                : ListView(
+                    reverse: true,
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    children: [
+                      for (final entry in _entries(context).reversed)
+                        _centered(
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: entry,
+                          ),
+                        ),
+                    ],
                   ),
-              ],
-            ),
           ),
           // Slides up from behind the bar while the Branch Master is picked;
           // the chat keeps at least ~200 px above it.
@@ -204,6 +210,7 @@ class _ChatScreenState extends State<ChatScreen> {
             session: _session,
             open: _session.managerSelected,
             maxHeight: constraints.maxHeight - 360,
+            onOpenProject: _chat.isPreview ? null : _pickProject,
           ),
           _centered(
             Padding(

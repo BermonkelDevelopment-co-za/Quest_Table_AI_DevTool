@@ -87,7 +87,7 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   `mcp_server.dart`: Quest Graph as an MCP server over HTTP inside the app (127.0.0.1, secret path, read-only
   tools quest_context / quest_search / quest_changes), passed to Codey's and Clyde's runs.
 - `lib/board/`: Merlin Merge (the Branch Master) and the dev team's task board. `board.dart` (cards, columns,
-  Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTableoard\`, `BoardManager`
+  Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTable\board\`, `BoardManager`
   from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
