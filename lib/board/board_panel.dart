@@ -168,6 +168,9 @@ class BoardPanel extends StatefulWidget {
 
 class _BoardPanelState extends State<BoardPanel> {
   static const _minHeight = 180.0;
+
+  /// The board never gets wider than this.
+  static const maxWidth = 1100.0;
   double _height = 330;
 
   QuestSession get _session => widget.session;
@@ -192,15 +195,21 @@ class _BoardPanelState extends State<BoardPanel> {
           maxHeight: shown,
           child: board == null
               ? _noProject(context)
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                  child: Column(
-                    children: [
-                      _resizeHandle(maxHeight),
-                      _header(context, board),
-                      const SizedBox(height: 8),
-                      Expanded(child: _columns(context, board)),
-                    ],
+              // Kept compact and centred, however wide the window is.
+              : Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: maxWidth),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                      child: Column(
+                        children: [
+                          _resizeHandle(maxHeight),
+                          _header(context, board),
+                          const SizedBox(height: 8),
+                          Expanded(child: _columns(context, board)),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
         ),
@@ -389,16 +398,24 @@ class _BoardColumnView extends StatelessWidget {
   Widget build(BuildContext context) {
     final quest = context.quest;
     final cards = board.inColumn(column);
+    // Each column has its own colour from the app palette.
+    final color = switch (column) {
+      BoardColumn.ideas => quest.violet,
+      BoardColumn.todo => quest.accent,
+      BoardColumn.inProgress => quest.warning,
+      BoardColumn.done => quest.added,
+    };
     return DragTarget<TaskCard>(
       onWillAcceptWithDetails: (details) => details.data.column != column,
       onAcceptWithDetails: (details) => board.move(details.data, column),
       builder: (context, candidates, _) => Container(
         decoration: BoxDecoration(
-          color: candidates.isNotEmpty
-              ? quest.accent.withValues(alpha: 0.08)
-              : quest.surface.withValues(alpha: 0.6),
+          color: color.withValues(alpha: candidates.isNotEmpty ? 0.16 : 0.06),
           border: Border.all(
-            color: candidates.isNotEmpty ? quest.accent : quest.border,
+            color: candidates.isNotEmpty
+                ? color
+                : color.withValues(alpha: 0.35),
+            width: candidates.isNotEmpty ? 1.5 : 1,
           ),
           borderRadius: BorderRadius.circular(12),
         ),
@@ -409,6 +426,15 @@ class _BoardColumnView extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(12, 6, 4, 2),
               child: Row(
                 children: [
+                  Container(
+                    width: 8,
+                    height: 8,
+                    margin: const EdgeInsets.only(right: 8),
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   Expanded(
                     child: Text(
                       column.label,
