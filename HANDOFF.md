@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 11:56
+Last updated by: Claude Code — 2026-11-16 14:10
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -76,10 +76,15 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   + `ProcessStarter` now pass env. `lib/agents/ponytail.dart` detects the plugin from Claude's
   `enabledPlugins` and Codex's `[plugins."ponytail@…"]`. Model menu has a Ponytail submenu; Insights a Ponytail
   section; each run logs `{'t':'run', ponytail, questGraph}` (replayed into `AgentStats.ponytail`).
-  STATUS ON THIS PC: only the marketplaces are added; the PLUGIN IS NOT INSTALLED in either tool. Bernard must run
-  `claude plugin install ponytail@ponytail` and `codex plugin add ponytail@ponytail`, then trust the 2 hooks in
-  Codex's `/hooks`. After that: verify the env var reaches Ponytail's SessionStart hook in `claude -p` and
-  `codex exec` (not yet verified), then compare quests by level with the metrics.
+  INSTALLED in both tools (Ponytail 5.3.3, detection says installed). VERIFIED 2026-11-16 for CLAUDE: `claude -p "/usage"`
+  (0 tokens) with `--include-hook-events` and `PONYTAIL_DEFAULT_MODE=lite` / `ultra` ran the SessionStart hook and
+  injected "PONYTAIL MODE ACTIVE — level: lite" / "ultra"; `off` injected nothing. Side effect: the hook writes one
+  global flag `~/.claude/.ponytail-active` (statusline only), so the last run's level wins there; `off` deletes it.
+  CODEX NOT VERIFIED: one `codex exec` run with `lite` failed on the usage limit (resets 2026-11-20 21:58). Its
+  rollout listed the Ponytail skills but had no "PONYTAIL MODE ACTIVE" text and no flag file was written, so the
+  SessionStart hook probably does not run in `codex exec` (or its hooks aren't trusted yet). Retry after the
+  reset; if still missing, fallback = put the level's instruction in Codey's prompt (needs Bernard's OK).
+  Then compare quests by level with the metrics.
 - NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via
   OmniRoute, automatic handovers, analytics). Gap analysis and step order are in
   `docs/plans/optimization-suite-gap-analysis.md`. Nothing from it is built yet. Open questions for Bernard are in
