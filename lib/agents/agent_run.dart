@@ -122,8 +122,15 @@ class AgentCommand {
     AgentSettings settings = const AgentSettings(),
     AccessLevel access = AccessLevel.approveForMe,
     Uri? questGraph,
+    bool ponytailInstalled = false,
   }) {
     final tuning = role.tuningFor(AgentTool.codex);
+    // shortcut: `codex exec` seemed not to run Ponytail's SessionStart hook
+    // (2026-11-16, unverified: usage limit), so the level goes in the prompt.
+    final level = settings.ponytail;
+    final briefed = ponytailInstalled && level != PonytailLevel.off
+        ? 'Use the ponytail skill at level ${level.name}.\n\n$prompt'
+        : prompt;
     final sandbox = switch (access) {
       AccessLevel.readOnly => 'read-only',
       AccessLevel.approveForMe => tuning.sandbox,
@@ -150,7 +157,7 @@ class AgentCommand {
         'resume',
         ...options,
         resumeSessionId,
-        _safePrompt(prompt),
+        _safePrompt(briefed),
       ], environment: ponytailEnvironment(settings));
     }
     return AgentCommand(
@@ -164,7 +171,7 @@ class AgentCommand {
             role.instructionsFor(AgentTool.codex),
             if (questGraph != null) questGraphHint,
             '---',
-            prompt,
+            briefed,
           ].join('\n\n'),
         ),
       ],

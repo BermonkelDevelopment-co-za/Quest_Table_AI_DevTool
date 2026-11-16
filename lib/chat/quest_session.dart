@@ -722,6 +722,7 @@ class QuestSession extends ChangeNotifier {
         settings: settingsFor(tool),
         access: _access,
         questGraph: questGraphFor(tool) ? _mcp?.url : null,
+        ponytailInstalled: _ponytail.forTool(tool),
       ),
     };
 

@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 15:00
+Last updated by: Claude Code — 2026-11-16 15:20
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -84,7 +84,7 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   CODEX NOT VERIFIED: one `codex exec` run with `lite` failed on the usage limit (resets 2026-11-20 21:58). Its
   rollout listed the Ponytail skills but had no "PONYTAIL MODE ACTIVE" text and no flag file was written, so the
   SessionStart hook probably does not run in `codex exec` (or its hooks aren't trusted yet). Retry after the
-  reset; if still missing, fallback = put the level's instruction in Codey's prompt (Bernard APPROVED this, 2026-11-16: add a short level line, e.g. via `AgentCommand.codex`'s prompt/instructions, only when the hook really doesn't run; Off adds nothing).
+  reset. FALLBACK BUILT 2026-11-16 (Bernard asked to build it before the reset): when Ponytail is installed for Codex and the level isn't Off, `AgentCommand.codex` puts 'Use the ponytail skill at level X.' before the prompt (new and resumed runs; test in ponytail_test.dart). After the reset: run one Codey quest and check it follows the level; if the hook DOES run in codex exec, remove this line (marked `shortcut:` in agent_run.dart).
   Then compare quests by level with the metrics.
 - OMAR DROPPED (2026-11-16): Bernard scrapped Omar/OmniRoute; nothing was installed or built. Do not start it again.
 - NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via

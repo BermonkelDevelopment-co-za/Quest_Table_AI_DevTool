@@ -110,6 +110,33 @@ enabled = true
       },
     );
 
+    test('Codex prompts name the level when Ponytail is installed', () {
+      String codexPrompt(
+        PonytailLevel level, {
+        bool installed = true,
+        String? resume,
+      }) => AgentCommand.codex(
+        executable: 'codex.exe',
+        prompt: 'Fix it',
+        role: role,
+        settings: AgentSettings(ponytail: level),
+        resumeSessionId: resume,
+        ponytailInstalled: installed,
+      ).arguments.last;
+
+      const line = 'Use the ponytail skill at level';
+      expect(codexPrompt(PonytailLevel.lite), contains('$line lite.'));
+      expect(
+        codexPrompt(PonytailLevel.ultra, resume: 't'),
+        startsWith('$line ultra.'),
+      );
+      expect(codexPrompt(PonytailLevel.off), isNot(contains(line)));
+      expect(
+        codexPrompt(PonytailLevel.full, installed: false),
+        isNot(contains(line)),
+      );
+    });
+
     test('Codey and Clyde keep separate levels; models keep the level', () {
       final session = QuestSession(
         chat: ChatController(role: role),
