@@ -524,6 +524,10 @@ class QuestSession extends ChangeNotifier {
 
   final CheckRunner _runCheck;
 
+  /// Runs one command in a folder (checks, Spellbook spells). A passing fake
+  /// in tests with fake agents.
+  CheckRunner get commandRunner => _runCheck;
+
   /// The last quest Bernard sent, passed on when a handover happens.
   String? _lastQuest;
 

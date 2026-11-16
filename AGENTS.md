@@ -89,6 +89,9 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `lib/board/`: Merlin Merge (the Branch Master) and the dev team's task board. `board.dart` (cards, columns,
   Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTable\board\`, `BoardManager`
   from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
+- `lib/spellbook/`: the Spellbook (book icon in the header): tools that run fixed commands in the app, no agent.
+  `new_flutter_app.dart` (`flutter create --org … <name>` then `git init`, name/org validation),
+  `spellbook.dart` (menu + dialog; uses `QuestSession.commandRunner`, the same runner as the checks).
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),

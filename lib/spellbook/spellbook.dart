@@ -1,0 +1,303 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+
+import '../chat/checks.dart';
+import '../chat/quest_session.dart';
+import '../theme/app_theme.dart';
+import 'new_flutter_app.dart';
+
+/// The Spellbook: tools that run fixed commands in the app itself, so no
+/// agent has to think (or spend tokens) on routine setup.
+class SpellbookButton extends StatelessWidget {
+  const SpellbookButton({
+    required this.session,
+    this.enabled = true,
+    super.key,
+  });
+
+  final QuestSession session;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return MenuAnchor(
+      menuChildren: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
+          child: Text(
+            'Spellbook',
+            style: TextStyle(fontSize: 12.5, color: quest.muted),
+          ),
+        ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.add_box_outlined, size: 20),
+          onPressed: session.isBusy
+              ? null
+              : () => showNewFlutterAppDialog(context, session),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('New Flutter app'),
+                Text(
+                  'flutter create + git init, then open it',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+      builder: (context, controller, _) => IconButton(
+        tooltip: 'Spellbook',
+        isSelected: controller.isOpen,
+        onPressed: enabled
+            ? () => controller.isOpen ? controller.close() : controller.open()
+            : null,
+        icon: const Icon(Icons.auto_stories_outlined, size: 20),
+        selectedIcon: Icon(Icons.auto_stories, size: 20, color: quest.accent),
+      ),
+    );
+  }
+}
+
+Future<void> showNewFlutterAppDialog(
+  BuildContext context,
+  QuestSession session,
+) => showDialog<void>(
+  context: context,
+  barrierDismissible: false,
+  builder: (context) => _NewFlutterAppDialog(session: session),
+);
+
+class _NewFlutterAppDialog extends StatefulWidget {
+  const _NewFlutterAppDialog({required this.session});
+
+  final QuestSession session;
+
+  @override
+  State<_NewFlutterAppDialog> createState() => _NewFlutterAppDialogState();
+}
+
+class _NewFlutterAppDialogState extends State<_NewFlutterAppDialog> {
+  final _name = TextEditingController();
+  final _org = TextEditingController(text: NewFlutterApp.defaultOrg);
+  String? _folder;
+  bool _git = true;
+
+  bool _running = false;
+  String? _current;
+  List<CheckResult>? _results;
+
+  @override
+  void initState() {
+    super.initState();
+    // Start next to the open project, or in C:\flutterapps when it exists.
+    final open = widget.session.projectDir;
+    if (open != null) {
+      _folder = Directory(open).parent.path;
+    } else if (!widget.session.chat.isPreview &&
+        Directory(r'C:\flutterapps').existsSync()) {
+      _folder = r'C:\flutterapps';
+    }
+    _name.addListener(() => setState(() {}));
+    _org.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _org.dispose();
+    super.dispose();
+  }
+
+  NewFlutterApp? get _spell => _folder == null
+      ? null
+      : NewFlutterApp(
+          parentDir: _folder!,
+          name: _name.text.trim(),
+          org: _org.text.trim(),
+          gitInit: _git,
+        );
+
+  String? get _problem {
+    final spell = _spell;
+    if (spell == null) return 'Choose a folder';
+    return projectNameProblem(spell.name) ??
+        orgProblem(spell.org) ??
+        (!widget.session.chat.isPreview &&
+                Directory(spell.projectDir).existsSync()
+            ? '${spell.projectDir} already exists'
+            : null);
+  }
+
+  bool get _succeeded =>
+      _results != null &&
+      _results!.length == _spell!.commands.length &&
+      _results!.every((r) => r.passed);
+
+  Future<void> _pickFolder() async {
+    final dir = await getDirectoryPath(
+      confirmButtonText: 'Use this folder',
+      initialDirectory: _folder,
+    );
+    if (dir != null) setState(() => _folder = dir);
+  }
+
+  Future<void> _cast() async {
+    final spell = _spell;
+    if (spell == null || _problem != null) return;
+    setState(() {
+      _running = true;
+      _results = null;
+    });
+    final results = await spell.cast(
+      widget.session.commandRunner,
+      onStart: (command) => setState(() => _current = command),
+    );
+    if (!mounted) return;
+    setState(() {
+      _running = false;
+      _current = null;
+      _results = results;
+    });
+  }
+
+  void _open() {
+    widget.session.openProject(_spell!.projectDir);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    final problem = _problem;
+    final locked = _running || _succeeded;
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(Icons.auto_stories_outlined),
+          SizedBox(width: 10),
+          Text('New Flutter app'),
+        ],
+      ),
+      content: SizedBox(
+        width: 460,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              enabled: !locked,
+              decoration: const InputDecoration(
+                labelText: 'App name',
+                hintText: 'my_app',
+              ),
+              onSubmitted: (_) => _cast(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _folder ?? 'No folder chosen',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _folder == null ? quest.muted : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: locked || widget.session.chat.isPreview
+                      ? null
+                      : _pickFolder,
+                  icon: const Icon(Icons.folder_open, size: 18),
+                  label: const Text('Folder…'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _org,
+              enabled: !locked,
+              decoration: const InputDecoration(
+                labelText: 'Organisation (package id prefix)',
+              ),
+            ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _git,
+              onChanged: locked ? null : (on) => setState(() => _git = on!),
+              title: const Text('Set up git'),
+              controlAffinity: ListTileControlAffinity.leading,
+            ),
+            if (_spell case final spell? when problem == null && !locked)
+              Text(
+                'Runs: ${[for (final (c, _) in spell.commands) c].join('  →  ')}\n'
+                'Creates ${spell.projectDir}',
+                style: TextStyle(fontSize: 12.5, color: quest.muted),
+              )
+            else if (problem != null && !locked && _name.text.isNotEmpty)
+              Text(problem, style: TextStyle(color: quest.removed)),
+            if (_running) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Running `$_current`…')),
+                ],
+              ),
+            ],
+            for (final result in _results ?? const <CheckResult>[]) ...[
+              const SizedBox(height: 8),
+              Text(
+                '${result.passed ? '✓' : '✗'} `${result.command}` '
+                '(${result.duration.inSeconds}s)',
+                style: TextStyle(
+                  color: result.passed ? quest.added : quest.removed,
+                ),
+              ),
+              if (!result.passed)
+                Container(
+                  constraints: const BoxConstraints(maxHeight: 160),
+                  padding: const EdgeInsets.all(8),
+                  color: quest.codeBackground,
+                  child: SingleChildScrollView(
+                    child: SelectableText(
+                      result.output,
+                      style: monoStyle(context, size: 12),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _running ? null : () => Navigator.pop(context),
+          child: Text(_succeeded ? 'Close' : 'Cancel'),
+        ),
+        if (_succeeded)
+          FilledButton(onPressed: _open, child: const Text('Open project'))
+        else
+          FilledButton(
+            onPressed: _running || problem != null ? null : _cast,
+            child: const Text('Create app'),
+          ),
+      ],
+    );
+  }
+}

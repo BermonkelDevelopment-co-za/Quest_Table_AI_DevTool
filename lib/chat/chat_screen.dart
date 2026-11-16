@@ -10,6 +10,7 @@ import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
 import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
+import '../spellbook/spellbook.dart';
 import '../theme/app_theme.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
@@ -137,6 +138,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       setState(() => _insightsOpen = !_insightsOpen),
                   terminalOpen: _terminalOpen,
                   onToggleTerminal: _toggleTerminal,
+                  session: _session,
                 ),
                 Expanded(
                   // A stack keeps the ChatGPT page alive while you're in Quests,
@@ -424,6 +426,7 @@ class _Header extends StatelessWidget {
     required this.onToggleInsights,
     required this.terminalOpen,
     required this.onToggleTerminal,
+    required this.session,
   });
 
   final String projectName;
@@ -437,6 +440,7 @@ class _Header extends StatelessWidget {
   final VoidCallback onToggleInsights;
   final bool terminalOpen;
   final VoidCallback onToggleTerminal;
+  final QuestSession session;
 
   @override
   Widget build(BuildContext context) {
@@ -559,6 +563,10 @@ class _Header extends StatelessWidget {
                     _UsagePill(tool: tool, percent: chat.usagePercent(tool)),
                   ],
                   const SizedBox(width: 6),
+                  SpellbookButton(
+                    session: session,
+                    enabled: tab == _Tab.quests && !session.isBusy,
+                  ),
                   IconButton(
                     tooltip: terminalOpen
                         ? 'Hide terminal (Ctrl+`)'
