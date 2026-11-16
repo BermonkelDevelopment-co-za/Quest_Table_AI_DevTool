@@ -390,6 +390,38 @@ class _ComposerState extends State<Composer> {
           ],
           child: const Text('Effort'),
         ),
+        SubmenuButton(
+          trailingIcon: Text(
+            _session.ponytail.forTool(agent)
+                ? settings.ponytail.label
+                : 'Not installed',
+            style: TextStyle(fontSize: 13, color: quest.muted),
+          ),
+          menuChildren: [
+            for (final level in PonytailLevel.values)
+              MenuItemButton(
+                trailingIcon: level == settings.ponytail
+                    ? const Icon(Icons.check, size: 18)
+                    : null,
+                onPressed: () => _session.setPonytail(agent, level),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(level.label),
+                      Text(
+                        level.description,
+                        style: TextStyle(fontSize: 12, color: quest.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+          child: const Text('Ponytail'),
+        ),
       ],
       builder: (context, controller, _) => _ChipButton(
         tooltip: 'Model and effort for ${agent.label}',

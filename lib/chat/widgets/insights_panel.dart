@@ -86,6 +86,16 @@ class InsightsPanel extends StatelessWidget {
             onOpen: session.openOutput,
           ),
         ],
+        const _Divider(),
+        const _SectionTitle('Ponytail'),
+        for (final tool in AgentTool.values)
+          _Row(
+            icon: Icons.content_cut,
+            text: chat.role.speaker(tool).name,
+            detail: session.ponytail.forTool(tool)
+                ? session.settingsFor(tool).ponytail.label
+                : 'not installed: ${tool == AgentTool.claude ? 'claude plugin install' : 'codex plugin add'} ponytail@ponytail',
+          ),
         for (final tool in AgentTool.values) ...[
           const _Divider(),
           _AgentSection(

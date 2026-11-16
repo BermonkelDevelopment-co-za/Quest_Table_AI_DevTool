@@ -15,20 +15,39 @@ typedef ProcessStarter =
       String executable,
       List<String> arguments, {
       String? workingDirectory,
+      Map<String, String>? environment,
     });
 
+/// Extra [environment] variables are added to the app's own environment.
 Future<Process> _startProcess(
   String executable,
   List<String> arguments, {
   String? workingDirectory,
-}) => Process.start(executable, arguments, workingDirectory: workingDirectory);
+  Map<String, String>? environment,
+}) => Process.start(
+  executable,
+  arguments,
+  workingDirectory: workingDirectory,
+  environment: environment,
+);
 
-/// The program and arguments for one run.
+/// The program, arguments and extra environment variables for one run.
 class AgentCommand {
-  const AgentCommand(this.executable, this.arguments);
+  const AgentCommand(
+    this.executable,
+    this.arguments, {
+    this.environment = const {},
+  });
 
   final String executable;
   final List<String> arguments;
+
+  /// Set for this run only, e.g. Ponytail's level for this agent.
+  final Map<String, String> environment;
+
+  /// The variable Ponytail's session-start hook reads first
+  /// (before its config file), so each run can have its own level.
+  static const ponytailVariable = 'PONYTAIL_DEFAULT_MODE';
 
   /// A quest for Claude Code. The prompt goes right after `-p`, because
   /// `--allowedTools` takes every argument that follows it.
@@ -79,8 +98,13 @@ class AgentCommand {
       if (mode != null) ...['--permission-mode', mode],
       if (resumeSessionId != null) ...['--resume', resumeSessionId],
       if (allowed.isNotEmpty) ...['--allowedTools', allowed.join(',')],
-    ]);
+    ], environment: ponytailEnvironment(settings));
   }
+
+  /// This run's Ponytail level. Harmless when Ponytail isn't installed.
+  static Map<String, String> ponytailEnvironment(AgentSettings settings) => {
+    ponytailVariable: settings.ponytail.name,
+  };
 
   /// `claude -p "/usage"`: answered locally, costs no tokens.
   factory AgentCommand.claudeUsage(String executable) => AgentCommand(
@@ -127,20 +151,24 @@ class AgentCommand {
         ...options,
         resumeSessionId,
         _safePrompt(prompt),
-      ]);
+      ], environment: ponytailEnvironment(settings));
     }
-    return AgentCommand(executable, [
-      'exec',
-      ...options,
-      _safePrompt(
-        [
-          role.instructionsFor(AgentTool.codex),
-          if (questGraph != null) questGraphHint,
-          '---',
-          prompt,
-        ].join('\n\n'),
-      ),
-    ]);
+    return AgentCommand(
+      executable,
+      environment: ponytailEnvironment(settings),
+      [
+        'exec',
+        ...options,
+        _safePrompt(
+          [
+            role.instructionsFor(AgentTool.codex),
+            if (questGraph != null) questGraphHint,
+            '---',
+            prompt,
+          ].join('\n\n'),
+        ),
+      ],
+    );
   }
 
   /// The MCP server name both tools get for Quest Graph.
@@ -193,6 +221,7 @@ class AgentRun {
       command.executable,
       command.arguments,
       workingDirectory: workingDirectory,
+      environment: command.environment.isEmpty ? null : command.environment,
     );
     // Codex waits for extra input on stdin otherwise.
     unawaited(process.stdin.close());

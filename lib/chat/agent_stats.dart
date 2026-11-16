@@ -28,6 +28,9 @@ class AgentStats {
   /// Runs where the app gave the agent Quest Graph's related files up front.
   int graphContexts = 0;
 
+  /// Ponytail level of the latest run ("full", "off", "not installed"…).
+  String? ponytail;
+
   /// Time spent in runs.
   int durationMs = 0;
 

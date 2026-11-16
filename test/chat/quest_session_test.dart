@@ -72,9 +72,9 @@ void main() {
       ).writeAsStringSync('class PigeonRecord {}');
     });
 
-    tearDown(() {
-      project.deleteSync(recursive: true);
-      graphStore.deleteSync(recursive: true);
+    tearDown(() async {
+      await deleteWhenFree(project);
+      await deleteWhenFree(graphStore);
     });
 
     (QuestSession, FakeStarter) withGraph({MemoryQuestStore? store}) {

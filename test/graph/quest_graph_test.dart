@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/graph/quest_graph.dart';
 
+import '../support/fake_process.dart';
+
 void main() {
   late Directory project;
   late Directory store;
@@ -40,9 +42,8 @@ void main() {
 
   tearDown(() async {
     graph.dispose();
-    await Future<void>.delayed(const Duration(milliseconds: 100));
-    project.deleteSync(recursive: true);
-    store.deleteSync(recursive: true);
+    await deleteWhenFree(project);
+    await deleteWhenFree(store);
   });
 
   test('indexes and searches in the background', () async {

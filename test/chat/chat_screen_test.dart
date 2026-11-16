@@ -8,6 +8,7 @@ import 'package:quest_table/chat/chat_controller.dart';
 import 'package:quest_table/chat/chat_item.dart';
 import 'package:quest_table/chat/demo_conversation.dart';
 import 'package:quest_table/chat/quest_session.dart';
+import 'package:quest_table/chat/widgets/insights_panel.dart';
 import 'package:quest_table/main.dart';
 import 'package:quest_table/roles/role_config.dart';
 
@@ -213,14 +214,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Environment'), findsOneWidget);
     expect(find.text('master'), findsOneWidget);
-    // Both agents, with Claude's context from the sample run.
-    expect(find.text('Context'), findsNWidgets(2));
-    expect(find.text('31.3k of 1M'), findsOneWidget);
-    expect(
-      find.text('Waiting for context data from this quest'),
-      findsOneWidget,
-    );
     expect(find.byTooltip('Refresh account usage'), findsOneWidget);
+    expect(find.text('Ponytail'), findsOneWidget);
+
+    // The panel only builds what's visible: scroll down to both agents.
+    final panelList = find
+        .descendant(
+          of: find.byType(InsightsPanel),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('Waiting for context data from this quest'),
+      200,
+      scrollable: panelList,
+    );
+    await tester.scrollUntilVisible(
+      find.text('31.3k of 1M'), // Clyde's context from the sample run
+      200,
+      scrollable: panelList,
+    );
     expect(find.text('lib/settings/settings_screen.dart'), findsWidgets);
 
     await tester.tap(find.byTooltip('Hide insights'));

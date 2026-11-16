@@ -9,6 +9,7 @@ import '../agents/agent_run.dart';
 import '../agents/agent_settings.dart';
 import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
+import '../agents/ponytail.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
 import '../graph/graph_index.dart';
@@ -34,6 +35,7 @@ class QuestSession extends ChangeNotifier {
     FileOpener? fileOpener,
     GitRunner? gitRunner,
     this.graphFactory,
+    PonytailInstall Function()? ponytailDetector,
     this.store,
     List<ModelOption>? codexModels,
     CodexUsageReader? codexUsageReader,
@@ -41,6 +43,7 @@ class QuestSession extends ChangeNotifier {
        roles = roles ?? [chat.role],
        _readBranch = branchReader ?? _gitBranch,
        _git = gitRunner ?? runGit,
+       _detectPonytail = ponytailDetector ?? PonytailInstall.detect,
        _openFile = fileOpener ?? _openWithWindows,
        _codexUsageReader =
            codexUsageReader ??
@@ -77,6 +80,7 @@ class QuestSession extends ChangeNotifier {
   }
 
   Future<void> refreshUsage() async {
+    refreshPonytail(); // cheap: two small config files
     await Future.wait([refreshClaudeUsage(), refreshCodexUsage()]);
   }
 
@@ -183,7 +187,30 @@ class QuestSession extends ChangeNotifier {
     _settings[tool] = AgentSettings(
       model: model,
       effort: effort != null && model.efforts.contains(effort) ? effort : null,
+      ponytail: current.ponytail,
     );
+    notifyListeners();
+  }
+
+  /// Picks [tool]'s Ponytail level, sent with each of its runs.
+  void setPonytail(AgentTool tool, PonytailLevel level) {
+    _settings[tool] = settingsFor(tool).copyWith(ponytail: level);
+    notifyListeners();
+  }
+
+  final PonytailInstall Function() _detectPonytail;
+  PonytailInstall _ponytail = const PonytailInstall(
+    claude: false,
+    codex: false,
+  );
+
+  /// Whether Ponytail's plugin is enabled in each tool (checked on start-up
+  /// and with every usage refresh).
+  PonytailInstall get ponytail => _ponytail;
+
+  void refreshPonytail() {
+    if (chat.isPreview) return;
+    _ponytail = _detectPonytail();
     notifyListeners();
   }
 
@@ -419,6 +446,11 @@ class QuestSession extends ChangeNotifier {
         case 'graphContext':
           final agent = tool('tool');
           if (agent != null) chat.stats(agent).graphContexts += 1;
+        case 'run':
+          final agent = tool('tool');
+          if (agent != null && entry['ponytail'] is String) {
+            chat.stats(agent).ponytail = entry['ponytail'] as String;
+          }
         case 'handover':
           final from = tool('from');
           final to = tool('to');
@@ -687,6 +719,18 @@ class QuestSession extends ChangeNotifier {
         questGraph: questGraphFor(tool) ? _mcp?.url : null,
       ),
     };
+
+    // Which optimizations this run had, for comparing quests later.
+    final ponytailLevel = _ponytail.forTool(tool)
+        ? settingsFor(tool).ponytail.name
+        : 'not installed';
+    chat.stats(tool).ponytail = ponytailLevel;
+    _record({
+      't': 'run',
+      'tool': tool.name,
+      'ponytail': ponytailLevel,
+      'questGraph': questGraphFor(tool) && _mcp?.url != null,
+    });
 
     final AgentRun run;
     try {

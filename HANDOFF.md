@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 10:52
+Last updated by: Claude Code — 2026-11-16 11:56
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -70,6 +70,16 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   The opt-in test `test/real/real_graph_quest_test.dart` (QT_GRAPH_QUEST=1, add QT_GRAPH_OFF=1 for off) can be
   pointed at another project. Check `/usage` first: each real Claude quest costs ~155k tokens (mostly cached).
   Mention this reminder to Bernard at the start of the next session on Quest Table.
+- STEP 6 BUILT (Ponytail, github.com/DietrichGebert/ponytail, MIT): per-agent level `PonytailLevel` off/lite/
+  full/ultra in `AgentSettings` (default full), sent per run as env `PONYTAIL_DEFAULT_MODE` (Ponytail's
+  `getDefaultMode()` reads it before %APPDATA%\ponytail\config.json; verified in its source). `AgentCommand.environment`
+  + `ProcessStarter` now pass env. `lib/agents/ponytail.dart` detects the plugin from Claude's
+  `enabledPlugins` and Codex's `[plugins."ponytail@…"]`. Model menu has a Ponytail submenu; Insights a Ponytail
+  section; each run logs `{'t':'run', ponytail, questGraph}` (replayed into `AgentStats.ponytail`).
+  STATUS ON THIS PC: only the marketplaces are added; the PLUGIN IS NOT INSTALLED in either tool. Bernard must run
+  `claude plugin install ponytail@ponytail` and `codex plugin add ponytail@ponytail`, then trust the 2 hooks in
+  Codex's `/hooks`. After that: verify the env var reaches Ponytail's SessionStart hook in `claude -p` and
+  `codex exec` (not yet verified), then compare quests by level with the metrics.
 - NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via
   OmniRoute, automatic handovers, analytics). Gap analysis and step order are in
   `docs/plans/optimization-suite-gap-analysis.md`. Nothing from it is built yet. Open questions for Bernard are in

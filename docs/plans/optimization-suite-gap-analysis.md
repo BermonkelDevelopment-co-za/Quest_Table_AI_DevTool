@@ -84,7 +84,7 @@ run (reminder at the top of HANDOFF.md's next steps).** A Dart MCP server (`ques
 `quest_changes` first) passed to each run; Dart import graph and top-level symbols for Dart files;
 then compare Step 1 metrics with Quest Graph on vs off on similar quests. *Medium to large.*
 
-**Step 6: Ponytail**, once identified and verified (per-agent Off/Lite/Full/Ultra if the tool
+**Step 6: Ponytail. BUILT in the app (2026-11-16); plugin install and real check pending.**, once identified and verified (per-agent Off/Lite/Full/Ultra if the tool
 supports it, otherwise as role instructions). *Depends on the tool.*
 
 **Step 7: Omar**, after a research spike: install OmniRoute, confirm a free model that handles

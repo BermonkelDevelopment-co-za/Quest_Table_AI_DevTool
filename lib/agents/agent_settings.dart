@@ -47,15 +47,44 @@ class ModelOption {
 
 /// The model and effort chosen for one tool; nulls mean the tool's default.
 class AgentSettings {
-  const AgentSettings({this.model, this.effort});
+  const AgentSettings({
+    this.model,
+    this.effort,
+    this.ponytail = PonytailLevel.full,
+  });
 
   final ModelOption? model;
   final String? effort;
 
-  AgentSettings copyWith({ModelOption? model, String? effort}) =>
-      AgentSettings(model: model ?? this.model, effort: effort ?? this.effort);
+  /// How hard Ponytail pushes this agent toward less code.
+  final PonytailLevel ponytail;
 
-  AgentSettings withoutEffort() => AgentSettings(model: model);
+  AgentSettings copyWith({
+    ModelOption? model,
+    String? effort,
+    PonytailLevel? ponytail,
+  }) => AgentSettings(
+    model: model ?? this.model,
+    effort: effort ?? this.effort,
+    ponytail: ponytail ?? this.ponytail,
+  );
+
+  AgentSettings withoutEffort() =>
+      AgentSettings(model: model, ponytail: ponytail);
+}
+
+/// Ponytail's levels (github.com/DietrichGebert/ponytail). Full is its own
+/// default and Quest Table's default for both developers.
+enum PonytailLevel {
+  off('Off', 'No Ponytail rules'),
+  lite('Lite', 'Gentle push toward simpler code'),
+  full('Full', 'Write only what the task needs (default)'),
+  ultra('Ultra', 'Strictest: the least code that works');
+
+  const PonytailLevel(this.label, this.description);
+
+  final String label;
+  final String description;
 }
 
 /// The Claude models Claude Code can run. Claude Code doesn't publish a list

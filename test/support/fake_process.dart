@@ -5,6 +5,20 @@ import 'dart:io';
 import 'package:quest_table/agents/agent_run.dart';
 import 'package:quest_table/agents/tool_locator.dart';
 
+/// Deletes a temp folder, retrying while a background search or index update
+/// still has a SQLite file in it open (Windows won't delete files in use).
+Future<void> deleteWhenFree(Directory dir) async {
+  for (var attempt = 0; ; attempt++) {
+    try {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+      return;
+    } on FileSystemException {
+      if (attempt == 20) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+}
+
 /// A process that plays back fixed output, or keeps running until killed.
 class FakeProcess implements Process {
   FakeProcess({
@@ -65,11 +79,17 @@ class FakeProcess implements Process {
 
 /// One recorded process start.
 class StartedProcess {
-  StartedProcess(this.executable, this.arguments, this.workingDirectory);
+  StartedProcess(
+    this.executable,
+    this.arguments,
+    this.workingDirectory, [
+    this.environment,
+  ]);
 
   final String executable;
   final List<String> arguments;
   final String? workingDirectory;
+  final Map<String, String>? environment;
 }
 
 /// A [ProcessStarter] that records each start and returns what [respond]
@@ -81,8 +101,10 @@ class FakeStarter {
   final List<StartedProcess> started = [];
 
   ProcessStarter get start =>
-      (executable, arguments, {workingDirectory}) async {
-        started.add(StartedProcess(executable, arguments, workingDirectory));
+      (executable, arguments, {workingDirectory, environment}) async {
+        started.add(
+          StartedProcess(executable, arguments, workingDirectory, environment),
+        );
         return respond(executable, arguments);
       };
 }
