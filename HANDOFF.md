@@ -1,10 +1,11 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 14:40
+Last updated by: Claude Code — 2026-11-16 15:00
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Automatic handover switch (2026-11-16): Insights panel, under "This quest", toggles `QuestSession.autoHandover` via `setAutoHandover` (on by default, not saved across restarts). Widget test added; 157 tests pass, analyze clean. Not clicked in the real Windows app.
 - Replaced separate character/role menus with one Choose staff menu in composer.dart. Every configured role/provider pair appears with avatar and Name | Role | Provider; selected chip uses the same format. QuestSession.selectStaff sets role/provider together so the model menu and role-change note identify the chosen staff member. Access controls wrap rather than being hidden by the longer label; chip text truncates only when constrained. 34 chat/screen/session tests pass; analyzer clean. This change is source-only: existing open Windows builds still need rebuilding/restarting.
 - Fixed account usage tracking: both tools refresh at app startup without a project, every two minutes while idle, after runs, and from Insights refresh. Codex uses authenticated app-server initialize + account/rateLimits/read (no model turn); displays the most-used primary/secondary window and its reset. Claude uses existing /usage. Failed checks clear stale percentages and show recovery guidance. Codex context reads this quest's rollout token_count record via thread/read path, persists ContextSnapshot window in history, and guards against quest switches during refresh. Before any run, context says Not started. This supersedes earlier notes that Codex usage/context cannot be read.
 - Verified live: Codex account query returned 93% initially; rebuilt Windows app startup visibly showed Codex 96%, Claude 91% without any project. 104 tests passed, 1 opt-in real-agent test skipped; flutter analyze clean; flutter build windows succeeded. Release app is open alongside the older debug app. Actual post-run Codex context reading has not yet been verified against a real Quest Table Codex quest; thread/read rollout path is marked unstable by the installed CLI schema.

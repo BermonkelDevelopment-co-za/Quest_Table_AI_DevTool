@@ -217,6 +217,19 @@ void main() {
     expect(find.byTooltip('Refresh account usage'), findsOneWidget);
     expect(find.text('Ponytail'), findsOneWidget);
 
+    // Automatic handover is on by default and can be switched off.
+    final handoverSwitch = find.descendant(
+      of: find.ancestor(
+        of: find.text('Automatic handover'),
+        matching: find.byType(Row),
+      ),
+      matching: find.byType(Switch),
+    );
+    expect(tester.widget<Switch>(handoverSwitch).value, isTrue);
+    await tester.tap(handoverSwitch);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(handoverSwitch).value, isFalse);
+
     // The panel only builds what's visible: scroll down to both agents.
     final panelList = find
         .descendant(

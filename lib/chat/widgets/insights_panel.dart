@@ -76,6 +76,20 @@ class InsightsPanel extends StatelessWidget {
           stats: [for (final tool in AgentTool.values) chat.stats(tool)],
           handovers: chat.handovers,
         ),
+        Row(
+          children: [
+            const Expanded(
+              child: Text('Automatic handover', style: TextStyle(fontSize: 13)),
+            ),
+            Transform.scale(
+              scale: 0.75,
+              child: Switch(
+                value: session.autoHandover,
+                onChanged: session.setAutoHandover,
+              ),
+            ),
+          ],
+        ),
         if (session.graph case final graph?) ...[
           const _Divider(),
           _GraphSection(

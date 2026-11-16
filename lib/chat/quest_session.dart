@@ -65,6 +65,11 @@ class QuestSession extends ChangeNotifier {
   /// usage threshold (90% by default) or hits its limit during a run.
   bool autoHandover = true;
 
+  void setAutoHandover(bool on) {
+    autoHandover = on;
+    notifyListeners();
+  }
+
   /// At most this many automatic handovers per message, so a quest can't
   /// bounce between two agents that are both nearly out.
   static const maxAutoHandovers = 2;
