@@ -19,7 +19,7 @@ import 'theme/app_theme.dart';
 const _preview = bool.fromEnvironment('QT_PREVIEW');
 
 /// The roles in config/roles/, in the order the role picker shows them.
-const _roleFiles = ['developer.yaml', 'legal.yaml'];
+const _roleFiles = ['developer.yaml', 'qa.yaml', 'security.yaml', 'legal.yaml'];
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

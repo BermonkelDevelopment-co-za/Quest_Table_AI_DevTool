@@ -98,6 +98,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
 - `config/roles/`: role definitions, registered as assets in `pubspec.yaml`
   - `_common.yaml`: rules every role gets (stay in scope, honest results, `STATUS:` line)
   - `developer.yaml`: Developer role (Codey on Codex first, Clyde on Claude as backup)
+  - `qa.yaml`: QA Engineer (Bugsy on Codex, Clueso on Claude; may only edit test/)
+  - `security.yaml`: Security Reviewer (Cobalt on Codex, Clasp on Claude; read-only, reports only)
   - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
   - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `done_when`, `switch_when`,
     `pause_when`, retries, `triggers`, `may_edit` (only enforced through Claude's allowed tools).

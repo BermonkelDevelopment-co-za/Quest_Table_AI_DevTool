@@ -70,7 +70,9 @@ class QuestSession extends ChangeNotifier {
   Board? get board => _board;
 
   /// The role the board hands work to: the one with two agents (Developer).
-  RoleConfig? get devRole => roles.where((r) => r.order.length > 1).firstOrNull;
+  RoleConfig? get devRole =>
+      roles.where((r) => r.name == 'Developer').firstOrNull ??
+      roles.where((r) => r.order.length > 1).firstOrNull;
 
   /// True while the Branch Master is picked in the staff menu: the board is
   /// open and the prompt bar adds cards instead of starting quests.
