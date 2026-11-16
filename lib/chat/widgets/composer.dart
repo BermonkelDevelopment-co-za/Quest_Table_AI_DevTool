@@ -419,6 +419,7 @@ class _ComposerState extends State<Composer> {
           child: const Text('Effort'),
         ),
         SubmenuButton(
+          leadingIcon: const PonytailLogo(size: 20),
           trailingIcon: Text(
             _session.ponytail.forTool(agent)
                 ? settings.ponytail.label
@@ -527,6 +528,33 @@ class _ChipButton extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Ponytail's logo on a small white circle, so its black lines also show in
+/// dark mode.
+class PonytailLogo extends StatelessWidget {
+  const PonytailLogo({this.size = 20, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      padding: EdgeInsets.all(size * 0.06),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+      ),
+      child: Image.asset(
+        'assets/icons/ponytail.png',
+        cacheWidth: (size * MediaQuery.devicePixelRatioOf(context) * 1.5)
+            .round(),
+        semanticLabel: 'Ponytail',
       ),
     );
   }

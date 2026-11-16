@@ -320,6 +320,8 @@ void main() {
 
     await tester.tap(find.byTooltip('Model and effort for Claude'));
     await tester.pumpAndSettle();
+    // The Ponytail submenu carries its logo.
+    expect(find.bySemanticsLabel('Ponytail'), findsOneWidget);
     await tester.tap(find.text('Effort'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('High'));
