@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 14:20
+Last updated by: Claude Code — 2026-11-16 14:40
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -85,6 +85,7 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
   SessionStart hook probably does not run in `codex exec` (or its hooks aren't trusted yet). Retry after the
   reset; if still missing, fallback = put the level's instruction in Codey's prompt (Bernard APPROVED this, 2026-11-16: add a short level line, e.g. via `AgentCommand.codex`'s prompt/instructions, only when the hook really doesn't run; Off adds nothing).
   Then compare quests by level with the metrics.
+- OMAR DROPPED (2026-11-16): Bernard scrapped Omar/OmniRoute; nothing was installed or built. Do not start it again.
 - NEW SPEC (2026-11-16): Bernard approved the "AI Optimization Suite" (Quest Graph, Ponytail, Omar via
   OmniRoute, automatic handovers, analytics). Gap analysis and step order are in
   `docs/plans/optimization-suite-gap-analysis.md`. Nothing from it is built yet. Open questions for Bernard are in

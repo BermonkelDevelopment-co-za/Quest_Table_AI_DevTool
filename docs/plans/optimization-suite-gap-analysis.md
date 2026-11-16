@@ -24,7 +24,7 @@ commit `4ea38b3` (after Codex's latest handoffs). Nothing in this document is im
 | `done_when` checks, retries, app commits | **Missing** | In `developer.yaml`, not read by the app |
 | Quest Graph (index, search, relationships, MCP) | **Missing** | No SQLite, no indexing, no MCP server |
 | Ponytail | **Missing / unverified** | Not installed on this PC; not yet identified (see §3) |
-| Omar via OmniRoute | **Missing / unverified** | OmniRoute not installed; no third agent runtime |
+| Omar via OmniRoute | **Dropped** (2026-11-16) | Bernard decided not to build Omar |
 | Optimization analytics (with/without comparison) | **Missing** | Needs per-quest metrics first |
 | Legal Advisor (CLuhan) | Exists, **not in the spec** | Keep unless Bernard decides otherwise |
 
@@ -88,7 +88,7 @@ then compare Step 1 metrics with Quest Graph on vs off on similar quests. *Mediu
 Codex not verified yet (usage limit; hook likely not run by `codex exec`).**, once identified and verified (per-agent Off/Lite/Full/Ultra if the tool
 supports it, otherwise as role instructions). *Depends on the tool.*
 
-**Step 7: Omar**, after a research spike: install OmniRoute, confirm a free model that handles
+**Step 7: Omar. DROPPED by Bernard (2026-11-16), not built.** Was: after a research spike: install OmniRoute, confirm a free model that handles
 tool calls, decide the runtime (Codex custom provider vs other), then standby/activation logic
 with a strict free-only rule. *Large; highest uncertainty.*
 
