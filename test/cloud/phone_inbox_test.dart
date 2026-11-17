@@ -106,6 +106,12 @@ void main() {
     addTearDown(tester.view.reset);
     final cloud = FakeCloud([
       const CloudCard(id: 'c1', title: 'Idea from the bus'),
+      const CloudCard(
+        id: 'c2',
+        title: 'Client wish',
+        from: 'pieter@example.com',
+      ),
+      const CloudCard(id: 'c3', title: 'Mine', from: 'me@example.com'),
     ]);
     final session = _session(cloud);
     await tester.pumpWidget(
@@ -140,10 +146,13 @@ void main() {
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
     expect(find.text('Idea from the bus'), findsOneWidget);
+    // A stakeholder's idea says who added it; your own don't.
+    expect(find.text('from pieter@example.com'), findsOneWidget);
+    expect(find.text('from me@example.com'), findsNothing);
 
-    await tester.tap(find.text('To To do'));
+    await tester.tap(find.text('To To do').first);
     await tester.pumpAndSettle();
     expect(session.board!.cards.single.column, BoardColumn.todo);
-    expect(find.text('Nothing new from your phone.'), findsOneWidget);
+    expect(find.text('Idea from the bus'), findsNothing);
   });
 }

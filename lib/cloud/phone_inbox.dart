@@ -194,6 +194,12 @@ class _PhoneInboxDialogState extends State<_PhoneInboxDialog> {
                           card.title,
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
+                        // A stakeholder's idea says who added it.
+                        if (card.from != null && card.from != _cloud.email)
+                          Text(
+                            'from ${card.from}',
+                            style: TextStyle(fontSize: 12, color: quest.violet),
+                          ),
                         if (card.text.isNotEmpty)
                           Text(
                             card.text,

@@ -38,3 +38,24 @@ The publishable key is meant for apps. Never add a secret/service-role key or th
 **Done when:** sign-in with a code works on the phone; a card added on the phone appears in Quest
 Table → Merlin's board → Phone inbox; taking it there moves it to "On a board" on the phone;
 `flutter analyze` and `flutter test` pass (fake the repository in tests, no network).
+
+---
+
+## Stakeholders (after the above works)
+
+Other people can use this same app as **stakeholders** on Bernard's board. The database already
+enforces their limits (`docs/supabase/stakeholders.sql` in the Quest Table repo): they can READ the
+ideas on Bernard's board and ADD ideas; they can edit or delete only their own ideas while still Ideas.
+
+Bernard adds one in the Supabase SQL Editor after they've signed in once:
+`select public.add_stakeholder('<bernard email>', '<their email>');`
+
+In the app:
+1. After sign-in, read `board_members` where `member_id` = the signed-in user. A row means they're a
+   stakeholder on `owner_id`'s board. No row: they're an owner, the app works as above.
+2. Stakeholder view: list `board_cards` where `user_id = owner_id` and `column = 'ideas'`
+   (the database returns nothing else). Show "from <created_by_email>" on each card.
+3. New idea: insert `{user_id: owner_id, title, text, column: 'ideas', project: 'inbox'}`.
+   Don't send `created_by` or `created_by_email`: the database fills them in.
+4. Edit/delete buttons only on cards where `created_by` = the signed-in user.
+5. No To do / In progress / Done, no "On a board" section, no moving cards for stakeholders.

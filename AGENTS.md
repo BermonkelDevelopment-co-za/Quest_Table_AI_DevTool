@@ -98,6 +98,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   `SupabaseCloud`: email 6-digit code sign-in, inbox = `board_cards` rows with project 'inbox', claim, delete, photo
   download from the private `card-photos` bucket; `parseCloudConfig` reads `config/cloud.yaml`), `phone_inbox.dart`
   (dialog from the Phone inbox button on Merlin's board). Schema + RLS: `docs/supabase/merlin_portal.sql`.
+  Stakeholders (other portal users who may read ideas and add ideas only): `docs/supabase/stakeholders.sql`;
+  the inbox shows "from <email>" for their cards (`CloudCard.from`).
 - `lib/spellbook/`: the Spellbook (book icon in the header): tools that run fixed commands in the app, no agent.
   `new_project.dart` (`NewProject`: Flutter = `flutter create --org … <name>`, React = `npx --yes create-vite@6 <name> --template react-ts|react` + `npm install`; then `git init`; name/org checks),
   `spellbook.dart` (menu + dialog; uses `QuestSession.commandRunner`, the same runner as the checks).

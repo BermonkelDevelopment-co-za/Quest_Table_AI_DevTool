@@ -10,6 +10,7 @@ class CloudCard {
     this.text = '',
     this.photos = const [],
     this.createdAt,
+    this.from,
   });
 
   final String id;
@@ -20,6 +21,9 @@ class CloudCard {
   final List<String> photos;
   final DateTime? createdAt;
 
+  /// Email of whoever added it (you, or a stakeholder).
+  final String? from;
+
   static CloudCard fromRow(Map<String, dynamic> row) => CloudCard(
     id: '${row['id']}',
     title: '${row['title'] ?? ''}',
@@ -29,6 +33,7 @@ class CloudCard {
         if (p is String) p,
     ],
     createdAt: DateTime.tryParse('${row['created_at']}'),
+    from: row['created_by_email'] as String?,
   );
 }
 
