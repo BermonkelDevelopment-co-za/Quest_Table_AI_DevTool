@@ -456,12 +456,10 @@ class _GraphSectionState extends State<_GraphSection> {
         Row(
           children: [
             const Expanded(child: _SectionTitle('Quest Graph')),
-            IconButton(
-              tooltip: 'View the import graph',
-              visualDensity: VisualDensity.compact,
-              iconSize: 18,
+            TextButton.icon(
               onPressed: () => _openImportGraph(context),
-              icon: const Icon(Icons.account_tree_outlined),
+              icon: const Icon(Icons.account_tree_outlined, size: 18),
+              label: const Text('View graph'),
             ),
           ],
         ),
