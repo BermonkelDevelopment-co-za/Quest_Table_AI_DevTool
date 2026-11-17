@@ -20,6 +20,7 @@ create table if not exists public.board_members (
 );
 
 alter table public.board_members enable row level security;
+grant select, insert, update, delete on public.board_members to authenticated;
 
 drop policy if exists "members: owner manages" on public.board_members;
 drop policy if exists "members: member reads"  on public.board_members;
@@ -39,6 +40,8 @@ returns boolean language sql stable security definer set search_path = public as
     where owner_id = owner and member_id = auth.uid() and role = 'stakeholder'
   );
 $$;
+
+grant execute on function public.is_stakeholder_of(uuid) to authenticated;
 
 drop policy if exists "stakeholder: read ideas"    on public.board_cards;
 drop policy if exists "stakeholder: add ideas"     on public.board_cards;

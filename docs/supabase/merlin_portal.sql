@@ -41,6 +41,10 @@ create trigger board_cards_touch
 -- cards. Without this, anyone with the publishable key could read them.
 alter table public.board_cards enable row level security;
 
+-- New Supabase projects don't grant table access to signed-in users by
+-- default; RLS below still limits them to their own rows.
+grant select, insert, update, delete on public.board_cards to authenticated;
+
 drop policy if exists "own cards: read"   on public.board_cards;
 drop policy if exists "own cards: add"    on public.board_cards;
 drop policy if exists "own cards: change" on public.board_cards;
