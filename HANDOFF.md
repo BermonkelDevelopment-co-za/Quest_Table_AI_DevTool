@@ -97,7 +97,7 @@ Bernard said he'll do the database setup himself shortly; the next agent picks u
 
 ## Next steps (numbered, specific)
 1. SUPABASE DATABASE (Bernard does a-d in the Supabase dashboard; ask him whether it's done before testing):
-   a. SQL Editor -> New query -> paste all of `docs/supabase/merlin_portal.sql` -> Run (safe to re-run).
+   a. DONE 2026-11-17: Bernard ran `docs/supabase/merlin_portal.sql` in the SQL Editor ("Success").
       Creates `public.board_cards` (+ RLS: users only see own rows, updated_at trigger) and the private
       `card-photos` storage bucket with per-user folder policies.
    b. Check: Table Editor shows `board_cards`; Storage shows `card-photos`.
