@@ -15,6 +15,7 @@ import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
 import '../spellbook/spellbook.dart';
 import '../theme/app_theme.dart';
+import '../theme/galaxy_backdrop.dart';
 import '../vscode/vscode_tab.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
@@ -124,8 +125,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final notice = _chat.limitNotice;
     final hasProject = _session.projectDir != null || _chat.isPreview;
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(gradient: context.quest.backdrop),
+      body: _Backdrop(
         child: Material(
           type: MaterialType.transparency,
           child: SafeArea(
@@ -744,4 +744,20 @@ class _ThemeButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Galaxy in dark mode; the soft gradient in light mode.
+class _Backdrop extends StatelessWidget {
+  const _Backdrop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+      ? GalaxyBackdrop(child: child)
+      : DecoratedBox(
+          decoration: BoxDecoration(gradient: context.quest.backdrop),
+          child: child,
+        );
 }
