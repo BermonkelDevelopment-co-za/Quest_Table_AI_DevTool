@@ -6,7 +6,7 @@ import '../theme/app_theme.dart';
 import 'cloud.dart';
 
 /// The cards added on the phone (Merlin Merge Portal). Signs in with an
-/// emailed 6-digit code first if needed.
+/// emailed code first if needed.
 Future<void> showPhoneInbox(BuildContext context, QuestSession session) =>
     showDialog<void>(
       context: context,
@@ -128,7 +128,7 @@ class _PhoneInboxDialogState extends State<_PhoneInboxDialog> {
   List<Widget> _signIn(QuestColors quest) => [
     Text(
       'Sign in with the same email as the Merlin Merge Portal on your phone. '
-      "We'll email you a 6-digit code.",
+      "We'll email you a sign-in code.",
       style: TextStyle(color: quest.muted),
     ),
     const SizedBox(height: 12),
@@ -146,8 +146,9 @@ class _PhoneInboxDialogState extends State<_PhoneInboxDialog> {
         autofocus: true,
         enabled: !_busy,
         keyboardType: TextInputType.number,
-        maxLength: 6,
-        decoration: const InputDecoration(labelText: '6-digit code'),
+        // Supabase's code length is a project setting (6 to 8 digits).
+        maxLength: 8,
+        decoration: const InputDecoration(labelText: 'Code from the email'),
         onSubmitted: (_) => _verify(),
       ),
     ],
