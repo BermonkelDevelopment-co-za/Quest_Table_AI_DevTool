@@ -86,6 +86,15 @@ class QuestSession extends ChangeNotifier {
   /// Best Stimulation I score, saved with the settings.
   int gameBest = 0;
 
+  /// Bernard accepted the VS Code Server licence (the VS Code tab asks once).
+  bool vscodeAccepted = false;
+
+  void setVscodeAccepted(bool on) {
+    vscodeAccepted = on;
+    _saveSettings();
+    notifyListeners();
+  }
+
   void setGameOn(bool on) {
     gameOn = on;
     notifyListeners();
@@ -166,6 +175,7 @@ class QuestSession extends ChangeNotifier {
         ThemeMode.system;
     if (saved['gameBest'] case final int best) gameBest = best;
     if (saved['climberBest'] case final int best) climberBest = best;
+    vscodeAccepted = saved['vscodeAccepted'] == true;
   }
 
   void _saveSettings() => settingsStore?.save({
@@ -183,6 +193,7 @@ class QuestSession extends ChangeNotifier {
     'theme': themeMode.name,
     'gameBest': gameBest,
     'climberBest': climberBest,
+    'vscodeAccepted': vscodeAccepted,
   });
 
   final ChatController chat;

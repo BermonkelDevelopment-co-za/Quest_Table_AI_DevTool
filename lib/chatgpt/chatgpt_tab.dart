@@ -15,14 +15,30 @@ class ChatGptTab extends StatefulWidget {
 
   static const homeUrl = 'https://chatgpt.com/';
 
+  static bool _environmentReady = false;
+
+  /// WebView2's environment can only be set up once per app run; the
+  /// ChatGPT and VS Code tabs share it (and its saved logins).
+  static Future<void> ensureEnvironment() async {
+    if (_environmentReady) return;
+    try {
+      final localAppData = Platform.environment['LOCALAPPDATA'];
+      await WebviewController.initializeEnvironment(
+        userDataPath: localAppData == null
+            ? null
+            : '$localAppData\\QuestTable\\WebView2',
+      );
+    } on PlatformException {
+      // Already set up earlier in this run.
+    }
+    _environmentReady = true;
+  }
+
   @override
   State<ChatGptTab> createState() => _ChatGptTabState();
 }
 
 class _ChatGptTabState extends State<ChatGptTab> {
-  /// WebView2's environment can only be set up once per app run.
-  static bool _environmentReady = false;
-
   WebviewController? _controller;
   String? _error;
 
@@ -43,16 +59,7 @@ class _ChatGptTabState extends State<ChatGptTab> {
   Future<void> _start() async {
     setState(() => _error = null);
     try {
-      if (!_environmentReady) {
-        try {
-          await WebviewController.initializeEnvironment(
-            userDataPath: _userDataPath(),
-          );
-        } on PlatformException {
-          // Already set up earlier in this run.
-        }
-        _environmentReady = true;
-      }
+      await ChatGptTab.ensureEnvironment();
 
       final controller = WebviewController();
       await controller.initialize();
@@ -69,12 +76,6 @@ class _ChatGptTabState extends State<ChatGptTab> {
     } on Object catch (error) {
       if (mounted) setState(() => _error = '$error');
     }
-  }
-
-  /// A fixed folder, so the ChatGPT login survives restarts and rebuilds.
-  static String? _userDataPath() {
-    final localAppData = Platform.environment['LOCALAPPDATA'];
-    return localAppData == null ? null : '$localAppData\\QuestTable\\WebView2';
   }
 
   @override

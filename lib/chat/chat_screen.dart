@@ -15,6 +15,7 @@ import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
 import '../spellbook/spellbook.dart';
 import '../theme/app_theme.dart';
+import '../vscode/vscode_tab.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
 import 'quest_session.dart';
@@ -55,6 +56,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// The ChatGPT tab is only built once opened, so it uses no data before.
   bool _chatGptOpened = false;
+
+  /// Same for VS Code: its server only starts once the tab is opened.
+  bool _vscodeOpened = false;
 
   bool _insightsOpen = false;
   bool _terminalOpen = false;
@@ -103,6 +107,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _selectTab(_Tab tab) => setState(() {
     _tab = tab;
     if (tab == _Tab.chatGpt) _chatGptOpened = true;
+    if (tab == _Tab.vscode) _vscodeOpened = true;
   });
 
   Future<void> _pickProject() async {
@@ -181,6 +186,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         ],
                       ),
                       _chatGptOpened ? const ChatGptTab() : const SizedBox(),
+                      _vscodeOpened
+                          ? VsCodeTab(session: _session)
+                          : const SizedBox(),
                     ],
                   ),
                 ),
@@ -454,7 +462,7 @@ class _WorkingLine extends StatelessWidget {
   }
 }
 
-enum _Tab { quests, chatGpt }
+enum _Tab { quests, chatGpt, vscode }
 
 class _Header extends StatelessWidget {
   const _Header({
@@ -591,6 +599,11 @@ class _Header extends StatelessWidget {
                 value: _Tab.chatGpt,
                 icon: Icon(Icons.chat_bubble_outline, size: 16),
                 label: Text('ChatGPT'),
+              ),
+              ButtonSegment(
+                value: _Tab.vscode,
+                icon: Icon(Icons.code, size: 16),
+                label: Text('VS Code'),
               ),
             ],
             selected: {tab},
