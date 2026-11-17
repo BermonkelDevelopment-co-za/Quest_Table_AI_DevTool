@@ -14,6 +14,7 @@ import '../agents/ponytail.dart';
 import '../agents/status_line.dart';
 import '../agents/tool_locator.dart';
 import '../board/board.dart';
+import '../cloud/cloud.dart';
 import '../graph/graph_index.dart';
 import '../graph/mcp_server.dart';
 import '../graph/quest_graph.dart';
@@ -46,6 +47,7 @@ class QuestSession extends ChangeNotifier {
     this._boardStore,
     this.manager = const BoardManager(),
     this.hr,
+    this.cloud,
     CheckRunner? checkRunner,
     this.settingsStore,
   }) : _runCheck =
@@ -206,8 +208,10 @@ class QuestSession extends ChangeNotifier {
 
   bool get boardAvailable => _boardStore != null && devRole != null;
 
+  /// Merlin isn't an agent, so his board stays reachable during a run; only
+  /// switching staff (which an agent) is locked while one is busy.
   void selectManager() {
-    if (isBusy || !boardAvailable) return;
+    if (!boardAvailable) return;
     managerSelected = true;
     hrSelected = false;
     notifyListeners();
@@ -222,14 +226,48 @@ class QuestSession extends ChangeNotifier {
   /// Merlin or Bertha is picked, not an agent: the bar sends nothing.
   bool get officeSelected => managerSelected || hrSelected;
 
+  /// Bertha isn't an agent either, so her staff cards stay reachable
+  /// during a run.
   void selectHr() {
-    if (isBusy || hr == null) return;
+    if (hr == null) return;
     hrSelected = true;
     managerSelected = false;
     notifyListeners();
   }
 
   /// Adds a card to To do from the prompt bar: the first line is the title.
+  /// The shared cards in Supabase (the phone inbox); null when the app has
+  /// no cloud config (tests, preview).
+  final Cloud? cloud;
+
+  /// Puts a phone card on the open project's board, with its photos, and
+  /// marks it as taken by this project in the cloud. False if no board.
+  Future<bool> takeFromInbox(
+    CloudCard card, {
+    BoardColumn column = BoardColumn.ideas,
+  }) async {
+    final board = _board;
+    final cloud = this.cloud;
+    final project = projectName;
+    if (board == null || cloud == null || project == null) return false;
+    final local = board.add(card.title, text: card.text, column: column);
+    for (final path in card.photos) {
+      final bytes = await cloud.downloadPhoto(path);
+      final name = path.split('/').last;
+      final temp = File(
+        '${Directory.systemTemp.path}${Platform.pathSeparator}qt-$name',
+      )..writeAsBytesSync(bytes);
+      board.addPhoto(local, temp.path);
+      try {
+        temp.deleteSync();
+      } on FileSystemException {
+        // The board kept its own copy; the temp file is harmless.
+      }
+    }
+    await cloud.claim(card, project: project, column: column.name);
+    return true;
+  }
+
   void addCard(String text, {BoardColumn column = BoardColumn.todo}) {
     final board = _board;
     final trimmed = text.trim();
@@ -598,8 +636,15 @@ class QuestSession extends ChangeNotifier {
 
   final CheckRunner _runCheck;
 
-  /// Photos of the board card being started, attached to its first run.
+  /// Photos of the board card being started, or images pasted in the
+  /// prompt bar: attached to the next run only.
   List<String> _photosForNextRun = const [];
+
+  /// Queues images (e.g. pasted in the prompt bar) for the next run.
+  void queueImages(List<String> images) {
+    if (images.isEmpty) return;
+    _photosForNextRun = [..._photosForNextRun, ...images];
+  }
 
   /// Runs one command in a folder (checks, Spellbook spells). A passing fake
   /// in tests with fake agents.

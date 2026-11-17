@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import 'agents/agent_settings.dart';
 import 'board/board.dart';
+import 'cloud/cloud.dart';
 import 'chat/chat_controller.dart';
 import 'chat/chat_screen.dart';
 import 'chat/demo_conversation.dart';
@@ -30,6 +32,22 @@ Future<void> main() async {
   final manager = BoardManager.parse(
     await rootBundle.loadString('config/board.yaml'),
   );
+  // The phone inbox (Supabase), when config/cloud.yaml has its details.
+  Cloud? cloud;
+  final cloudConfig = parseCloudConfig(
+    await rootBundle.loadString('config/cloud.yaml'),
+  );
+  if (cloudConfig != null && !_preview) {
+    try {
+      await Supabase.initialize(
+        url: cloudConfig.url,
+        publishableKey: cloudConfig.key,
+      );
+      cloud = SupabaseCloud();
+    } on Object {
+      cloud = null; // offline or misconfigured: the rest of the app works
+    }
+  }
   final hr = BoardManager.parse(
     await rootBundle.loadString('config/hr.yaml'),
     key: 'hr',
@@ -54,6 +72,7 @@ Future<void> main() async {
               ),
         manager: manager,
         hr: hr,
+        cloud: cloud,
         settingsStore: _preview
             ? MemorySettingsStore()
             : FileSettingsStore(

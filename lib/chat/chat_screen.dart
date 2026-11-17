@@ -235,10 +235,16 @@ class _ChatScreenState extends State<ChatScreen> {
             open: _session.hrSelected,
             maxHeight: constraints.maxHeight - 360,
           ),
-          ClimberPanel(
-            session: _session,
-            open: _session.climberOn,
-            maxHeight: constraints.maxHeight - 220,
+          // Same width and centring as the prompt bar, so it sits flush
+          // on top of it.
+          _windowCentered(
+            _centered(
+              ClimberPanel(
+                session: _session,
+                open: _session.climberOn,
+                maxHeight: constraints.maxHeight - 220,
+              ),
+            ),
           ),
           _windowCentered(
             _centered(

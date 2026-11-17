@@ -89,4 +89,39 @@ void main() {
     expect(ftsQuery('  -- "" '), isNull);
     expect(index.search('"; DROP TABLE files; --'), isEmpty);
   });
+
+  test('the import graph resolves relative and self-package imports, '
+      'and drops other packages', () {
+    write('pubspec.yaml', 'name: demo_app\nversion: 1.0.0\n');
+    write(
+      'lib/login_screen.dart',
+      "import 'auth/auth_service.dart';\n"
+          "import 'package:demo_app/utils.dart';\n"
+          "import 'package:flutter/material.dart';\n"
+          "import 'dart:io';\n"
+          'class LoginScreen {}',
+    );
+    write('lib/utils.dart', 'String helper() => "x";');
+    index.update(project.path);
+
+    final graph = index.importGraph();
+    expect(
+      graph.nodes,
+      containsAll([
+        'lib/auth/auth_service.dart',
+        'lib/login_screen.dart',
+        'lib/utils.dart',
+      ]),
+    );
+    final edges = graph.edges.map((e) => (e.from, e.to)).toList();
+    expect(
+      edges,
+      containsAll([
+        ('lib/login_screen.dart', 'lib/auth/auth_service.dart'),
+        ('lib/login_screen.dart', 'lib/utils.dart'),
+      ]),
+    );
+    expect(edges.any((e) => e.$2.contains('flutter')), isFalse);
+    expect(edges.any((e) => e.$2.contains('dart:io')), isFalse);
+  });
 }

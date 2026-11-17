@@ -40,6 +40,24 @@ class SearchHit {
   final String snippet;
 }
 
+/// One file importing or exporting another, both relative to the project.
+class ImportEdge {
+  const ImportEdge(this.from, this.to);
+
+  final String from;
+  final String to;
+}
+
+/// The project's Dart files and the import/export edges between them.
+/// Only intra-project targets are kept; `dart:` and other packages are not.
+class ImportGraph {
+  const ImportGraph(this.nodes, this.edges);
+
+  /// Every indexed Dart file, including ones with no edges.
+  final List<String> nodes;
+  final List<ImportEdge> edges;
+}
+
 /// Quest Graph's local index of one project: a SQLite file with a table of
 /// files and an FTS5 full-text index of their paths and contents. Works
 /// synchronously; [QuestGraph] runs it in a background isolate.
@@ -186,6 +204,80 @@ class GraphIndex {
       for (final row in rows)
         SearchHit(path: row['path'] as String, snippet: row['snip'] as String),
     ];
+  }
+
+  static final _importRe = RegExp('''(?:import|export)\\s+['"]([^'"]+)['"]''');
+
+  /// The Dart import/export graph, built from the already-indexed content
+  /// (no re-reading the project). Self-package imports (`package:<name>/…`)
+  /// are resolved using this project's own `pubspec.yaml`, also already
+  /// indexed; other packages and `dart:` imports are dropped.
+  ImportGraph importGraph() {
+    final rows = _db.select(
+      "SELECT path, content FROM file_text WHERE path LIKE '%.dart'",
+    );
+    final nodes = {for (final row in rows) row['path'] as String};
+    final packageName = _packageName();
+    final edges = <ImportEdge>[];
+    for (final row in rows) {
+      final from = row['path'] as String;
+      final content = row['content'] as String;
+      for (final match in _importRe.allMatches(content)) {
+        final target = _resolveImport(from, match.group(1)!, packageName);
+        if (target != null && nodes.contains(target)) {
+          edges.add(ImportEdge(from, target));
+        }
+      }
+    }
+    return ImportGraph(nodes.toList()..sort(), edges);
+  }
+
+  String? _packageName() {
+    final rows = _db.select(
+      "SELECT content FROM file_text WHERE path = 'pubspec.yaml' LIMIT 1",
+    );
+    if (rows.isEmpty) return null;
+    return RegExp(
+      r'^name:\s*(\S+)',
+      multiLine: true,
+    ).firstMatch(rows.first['content'] as String)?.group(1);
+  }
+
+  /// The project-relative path [target] (as written in an import/export in
+  /// [from]) resolves to, or null when it points outside the project.
+  static String? _resolveImport(
+    String from,
+    String target,
+    String? packageName,
+  ) {
+    if (target.startsWith('dart:') ||
+        target.startsWith('http://') ||
+        target.startsWith('https://')) {
+      return null;
+    }
+    if (target.startsWith('package:')) {
+      final prefix = 'package:$packageName/';
+      return packageName != null && target.startsWith(prefix)
+          ? 'lib/${target.substring(prefix.length)}'
+          : null;
+    }
+    final slash = from.lastIndexOf('/');
+    final base = slash < 0 ? '' : from.substring(0, slash);
+    return _normalize(base.isEmpty ? target : '$base/$target');
+  }
+
+  /// Resolves `.` and `..` segments in a forward-slash path.
+  static String _normalize(String path) {
+    final out = <String>[];
+    for (final part in path.split('/')) {
+      if (part.isEmpty || part == '.') continue;
+      if (part == '..') {
+        if (out.isNotEmpty) out.removeLast();
+      } else {
+        out.add(part);
+      }
+    }
+    return out.join('/');
   }
 
   int get fileCount =>

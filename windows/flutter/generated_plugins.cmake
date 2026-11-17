@@ -3,12 +3,15 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  app_links
   file_selector_windows
+  url_launcher_windows
   webview_windows
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_pty
+  jni
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

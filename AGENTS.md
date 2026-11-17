@@ -22,7 +22,7 @@ After DONE the app runs the role's `done_when` commands and retries on failure. 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
 - Target: **Windows desktop** (other platform folders exist from the template but aren't in use)
-- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `webview_windows`, `xterm`,
+- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `webview_windows`, `xterm`, `supabase_flutter`,
   `flutter_pty` (needs the
   WebView2 runtime, built into Windows 11); dev: `flutter_test`, `flutter_lints ^6.0.0`
 - Runs the installed CLIs with `dart:io` `Process.start` (never through a shell):
@@ -86,17 +86,24 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   `%LOCALAPPDATA%\QuestTable\graph\`, never in the project.
   `mcp_server.dart`: Quest Graph as an MCP server over HTTP inside the app (127.0.0.1, secret path, read-only
   tools quest_context / quest_search / quest_changes), passed to Codey's and Clyde's runs.
+  `import_graph_view.dart`: the Dart import graph as a circular diagram (nodes on a ring, edges from each
+  file's `import`/`export` statements, resolved from the already-indexed content; tap a file to highlight
+  its edges, tap again to open it). Opened from the Insights panel's Quest Graph section.
 - `lib/board/`: Merlin Merge (the Branch Master) and the dev team's task board. `board.dart` (cards, columns,
   Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTable\board\`, `BoardManager`
   from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
 - `lib/hr/hr_panel.dart`: Bertha (HR, `config/hr.yaml`, staff picker): panel above the bar with a business card per
   staff member; agent cards show a ring of usage LEFT (100 - used) with the reset time. Not an agent.
+- `lib/cloud/`: the phone inbox (Merlin Merge Portal sync over Supabase). `cloud.dart` (`Cloud` interface,
+  `SupabaseCloud`: email 6-digit code sign-in, inbox = `board_cards` rows with project 'inbox', claim, delete, photo
+  download from the private `card-photos` bucket; `parseCloudConfig` reads `config/cloud.yaml`), `phone_inbox.dart`
+  (dialog from the Phone inbox button on Merlin's board). Schema + RLS: `docs/supabase/merlin_portal.sql`.
 - `lib/spellbook/`: the Spellbook (book icon in the header): tools that run fixed commands in the app, no agent.
   `new_project.dart` (`NewProject`: Flutter = `flutter create --org … <name>`, React = `npx --yes create-vite@6 <name> --template react-ts|react` + `npm install`; then `git init`; name/org checks),
   `spellbook.dart` (menu + dialog; uses `QuestSession.commandRunner`, the same runner as the checks).
 - `lib/game/`: Stimulation II (`/castStimulation_II`): `climber_game.dart` (pure rules: auto-bounce, steer, ledges = page / drifting cloud /
   crumbling stone / spring scroll, wrap-around, camera, level generator that keeps solid ledges within 80% of a bounce) and
-  `climber_panel.dart` (420x440 play area in a panel above the bar, scaled to fit; ← → or mouse; best height `climberBest`).
+  `climber_panel.dart` (panel sits flush on top of the prompt bar, matching its width; the 420x440 play area stays centred inside it; ← → or mouse; best height `climberBest`).
   Stimulation I (`/castStimulation_I`): `runner_game.dart` (pure rules: jump, gravity, bugs/failed
   builds, score, speed-up) and `runner_strip.dart` (the wizard running on top of the prompt bar; click or ↑ to jump;
   best score saved as `gameBest` in settings.json). Playable while agents work (`Spell.whileBusy`).

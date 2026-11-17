@@ -1,0 +1,7 @@
+# Supabase for the Merlin Merge Portal sync (phone inbox -> Merlin's board).
+# The publishable key is meant to ship inside apps; your data is protected by
+# sign-in plus the Row Level Security in docs/supabase/merlin_portal.sql.
+# Never put the secret (service role) key or the Resend key here.
+supabase:
+  url: https://yszgktclnecfvcczzkjz.supabase.co
+  publishable_key: sb_publishable_i-EoRe0cavBZ2Ng5pfEi8Q_VQ2PL_cO

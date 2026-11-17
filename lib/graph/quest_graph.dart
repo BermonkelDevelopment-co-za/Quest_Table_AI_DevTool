@@ -161,6 +161,20 @@ class QuestGraph extends ChangeNotifier {
     });
   }
 
+  /// The Dart import graph, for the import graph view. In the background
+  /// isolate.
+  Future<ImportGraph> importGraph() {
+    final dbPath = this.dbPath;
+    return Isolate.run(() {
+      final index = GraphIndex.open(dbPath);
+      try {
+        return index.importGraph();
+      } finally {
+        index.close();
+      }
+    });
+  }
+
   /// Changes inside ignored folders (.git, build…) don't trigger indexing.
   static bool _isIgnored(String path) =>
       path.split(RegExp(r'[\\/]')).any(GraphIndex.ignoredDirs.contains);

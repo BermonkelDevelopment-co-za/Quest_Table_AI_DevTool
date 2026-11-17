@@ -7,6 +7,7 @@ import '../chat/chat_item.dart';
 import '../chat/quest_session.dart';
 import '../chat/widgets/speaker_avatar.dart';
 import '../theme/app_theme.dart';
+import '../cloud/phone_inbox.dart';
 import 'board.dart';
 
 /// The Branch Master's round avatar, or his initial when there's no image.
@@ -161,7 +162,7 @@ Future<(String, String, List<String>)?> _editCard(
                       Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          _PhotoThumb(path, size: 64),
+                          PhotoThumb(path, size: 64),
                           Positioned(
                             right: -8,
                             top: -8,
@@ -199,9 +200,10 @@ Future<(String, String, List<String>)?> _editCard(
   );
 }
 
-/// A photo as a small rounded thumbnail; click to see it large.
-class _PhotoThumb extends StatelessWidget {
-  const _PhotoThumb(this.path, {this.size = 36});
+/// A photo as a small rounded thumbnail; click to see it large. Also used
+/// by the Composer for pasted images.
+class PhotoThumb extends StatelessWidget {
+  const PhotoThumb(this.path, {this.size = 36, super.key});
 
   final String path;
   final double size;
@@ -413,6 +415,14 @@ class _BoardPanelState extends State<BoardPanel> {
         const SizedBox(width: 6),
         for (final tool in dev.order) _AgentDrop(session: _session, tool: tool),
         const SizedBox(width: 10),
+        if (_session.cloud != null) ...[
+          OutlinedButton.icon(
+            onPressed: () => showPhoneInbox(context, _session),
+            icon: const Icon(Icons.phone_iphone, size: 16),
+            label: const Text('Phone inbox'),
+          ),
+          const SizedBox(width: 10),
+        ],
         Tooltip(
           message: 'Start dropped cards without asking first',
           child: Row(
@@ -624,7 +634,7 @@ class _DraggableCard extends StatelessWidget {
     final tile = _CardTile(card: card, board: board, session: session);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: Draggable<TaskCard>(
+      child: LongPressDraggable<TaskCard>(
         data: card,
         feedback: Material(
           elevation: 6,
@@ -717,7 +727,7 @@ class _CardTile extends StatelessWidget {
                         runSpacing: 4,
                         children: [
                           for (final path in card.photos.take(3))
-                            _PhotoThumb(path),
+                            PhotoThumb(path),
                           if (card.photos.length > 3)
                             Text(
                               '+${card.photos.length - 3}',

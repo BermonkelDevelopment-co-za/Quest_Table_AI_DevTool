@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:math';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -41,8 +44,37 @@ class _ComposerState extends State<Composer> {
   final _controller = TextEditingController();
   late final _focusNode = FocusNode(onKeyEvent: _onKey);
 
+  /// Images pasted into the bar (Ctrl+V on a copied image file), shown as
+  /// thumbnails above the text and attached to the next message.
+  final _images = <String>[];
+
+  static const _imageExtensions = {
+    '.png',
+    '.jpg',
+    '.jpeg',
+    '.webp',
+    '.gif',
+    '.bmp',
+  };
+
   QuestSession get _session => widget.session;
   bool get _running => _session.isBusy;
+
+  /// One of these per locked agent, picked once per run and kept while the
+  /// menu is open (so it doesn't reshuffle on every keystroke).
+  static const _busyPhrases = [
+    'Koffee run...',
+    'Doom scroll break...',
+    'Getting some fresh air...',
+    'Taking a breather...',
+    'On a journey...',
+  ];
+  final _busyLabels = <String, String>{};
+
+  String _busyLabel(String key) => _busyLabels.putIfAbsent(
+    key,
+    () => _busyPhrases[Random().nextInt(_busyPhrases.length)],
+  );
 
   @override
   void initState() {
@@ -67,7 +99,44 @@ class _ComposerState extends State<Composer> {
       _send();
       return KeyEventResult.handled;
     }
+    if (event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.keyV &&
+        HardwareKeyboard.instance.isControlPressed) {
+      _paste();
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
+  }
+
+  /// Ctrl+V: a copied image file pastes as a thumbnail above the bar
+  /// instead of dumping its path into the text, Claude Code/Codex-style.
+  Future<void> _paste() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (text == null) return;
+    if (_isImagePath(text) && File(text.trim()).existsSync()) {
+      setState(() => _images.add(text.trim()));
+      return;
+    }
+    _insertText(text);
+  }
+
+  bool _isImagePath(String text) {
+    final path = text.trim();
+    if (path.contains('\n') || path.length > 1000) return false;
+    final dot = path.lastIndexOf('.');
+    return dot >= 0 &&
+        _imageExtensions.contains(path.substring(dot).toLowerCase());
+  }
+
+  void _insertText(String text) {
+    final selection = _controller.selection;
+    final old = _controller.text;
+    final start = selection.isValid ? selection.start : old.length;
+    final end = selection.isValid ? selection.end : old.length;
+    _controller.value = TextEditingValue(
+      text: old.replaceRange(start, end, text),
+      selection: TextSelection.collapsed(offset: start + text.length),
+    );
   }
 
   void _send() {
@@ -85,8 +154,14 @@ class _ComposerState extends State<Composer> {
     if (!_canSend) return;
     // With the Branch Master picked, the bar adds a card instead.
     if (_session.hrSelected) return; // Bertha only shows the staff cards
-    _session.managerSelected ? _session.addCard(text) : widget.onSend(text);
+    if (_session.managerSelected) {
+      _session.addCard(text);
+    } else {
+      _session.queueImages(_images);
+      widget.onSend(text);
+    }
     _controller.clear();
+    setState(() => _images.clear());
   }
 
   void _cast(Spell spell) {
@@ -185,7 +260,11 @@ class _ComposerState extends State<Composer> {
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
       decoration: BoxDecoration(
         gradient: quest.panelGradient,
-        borderRadius: BorderRadius.circular(22),
+        // Square top corners while Stimulation II plays above, so its own
+        // square bottom corners line up flush against this bar.
+        borderRadius: _session.climberOn
+            ? const BorderRadius.vertical(bottom: Radius.circular(22))
+            : BorderRadius.circular(22),
         border: Border.all(color: quest.accent.withValues(alpha: 0.45)),
         boxShadow: [
           BoxShadow(
@@ -200,6 +279,10 @@ class _ComposerState extends State<Composer> {
         type: MaterialType.transparency,
         child: Column(
           children: [
+            if (_images.isNotEmpty) ...[
+              _imagePreviews(),
+              const SizedBox(height: 10),
+            ],
             TextField(
               controller: _controller,
               focusNode: _focusNode,
@@ -250,6 +333,37 @@ class _ComposerState extends State<Composer> {
     );
   }
 
+  /// Pasted images, shown above the text; click the cross to drop one.
+  Widget _imagePreviews() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final path in _images)
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                PhotoThumb(path, size: 56),
+                Positioned(
+                  right: -8,
+                  top: -8,
+                  child: IconButton.filledTonal(
+                    tooltip: 'Remove image',
+                    iconSize: 12,
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => setState(() => _images.remove(path)),
+                    icon: const Icon(Icons.close),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _sendButton(QuestColors quest) {
     final running = _running;
     return SizedBox(
@@ -272,6 +386,7 @@ class _ComposerState extends State<Composer> {
 
   /// One roster of every configured character, role and provider.
   Widget _staffMenu(RoleConfig role, AgentTool agent) {
+    if (!_running) _busyLabels.clear(); // fresh phrases for the next run
     final speaker = role.speaker(agent);
     final manager = _session.manager;
     final managerPicked = _session.managerSelected;
@@ -301,8 +416,12 @@ class _ComposerState extends State<Composer> {
               onPressed: _running
                   ? null
                   : () => _session.selectStaff(option, tool),
-              child: Text(label(option, tool)),
+              child: _running
+                  ? _BusyLabel(_busyLabel('${option.name}|${tool.name}'))
+                  : Text(label(option, tool)),
             ),
+        // Merlin and Bertha aren't agents: their panels stay reachable
+        // while one is busy, only the agents themselves lock.
         if (_session.boardAvailable) ...[
           const Divider(height: 1),
           MenuItemButton(
@@ -310,7 +429,7 @@ class _ComposerState extends State<Composer> {
             trailingIcon: managerPicked
                 ? const Icon(Icons.check, size: 18)
                 : null,
-            onPressed: _running ? null : _session.selectManager,
+            onPressed: _session.selectManager,
             child: Text(managerLabel),
           ),
         ],
@@ -318,15 +437,13 @@ class _ComposerState extends State<Composer> {
           MenuItemButton(
             leadingIcon: ManagerAvatar(hr, size: 26),
             trailingIcon: hrPicked ? const Icon(Icons.check, size: 18) : null,
-            onPressed: _running ? null : _session.selectHr,
+            onPressed: _session.selectHr,
             child: Text(hrLabel),
           ),
       ],
       builder: (context, controller, _) => _ChipButton(
         tooltip: 'Choose staff',
-        onPressed: staffCount > 1 && !_running
-            ? () => _toggle(controller)
-            : null,
+        onPressed: staffCount > 1 ? () => _toggle(controller) : null,
         leading: hrPicked
             ? ManagerAvatar(hr!, size: 20)
             : managerPicked
@@ -540,6 +657,34 @@ class _ComposerState extends State<Composer> {
 
   static void _toggle(MenuController controller) =>
       controller.isOpen ? controller.close() : controller.open();
+}
+
+/// A spinner and a short excuse, for a staff menu entry locked while
+/// another agent is busy (only one run at a time).
+class _BusyLabel extends StatelessWidget {
+  const _BusyLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 13,
+          height: 13,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.8,
+            color: quest.accent,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text(text, style: TextStyle(fontSize: 13.5, color: quest.muted)),
+      ],
+    );
+  }
 }
 
 /// A rounded, borderless chip that highlights on hover.

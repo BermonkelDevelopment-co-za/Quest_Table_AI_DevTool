@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:quest_table/chat/chat_screen.dart';
 import 'package:quest_table/agents/agent_settings.dart';
+import 'package:quest_table/board/board.dart';
 import 'package:quest_table/history/quest_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/agents/agent_event.dart';
@@ -183,6 +184,84 @@ void main() {
     await tester.pumpAndSettle();
     expect(chat.activeAgent, AgentTool.codex);
     expect(find.byTooltip('Model and effort for Codex'), findsOneWidget);
+  });
+
+  testWidgets('while an agent runs, Merlin and Bertha stay pickable but the '
+      'agents themselves stay locked with a loading message', (tester) async {
+    tester.view.physicalSize = const Size(1400, 950);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final running = FakeProcess(runUntilKilled: true);
+    final session = QuestSession(
+      chat: ChatController(role: role),
+      roles: const [role, legal],
+      locator: FakeLocator(),
+      // The usage check (openProject fires one) gets a quick fixture;
+      // only the actual quest run hangs until killed.
+      starter: FakeStarter(
+        (_, args) => args.contains('/usage') ? FakeProcess() : running,
+      ).start,
+      boardStore: MemoryBoardStore(),
+      manager: const BoardManager(name: 'Merlin Merge', short: 'Merlin'),
+      hr: const BoardManager(title: 'HR', name: 'Bertha'),
+    )..openProject(r'C:\flutterapps\demo');
+    addTearDown(() => running.kill());
+    await tester.pumpWidget(QuestTableApp(session: session));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Do something');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Send (Enter)'));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(session.isBusy, isTrue);
+
+    // The selector itself opens while an agent is busy. A locked entry's
+    // spinner animates forever, so a plain pump replaces pumpAndSettle
+    // for the rest of the busy section.
+    await tester.tap(find.byTooltip('Choose staff'));
+    await tester.pump();
+
+    // The agent entries are locked and show a loading message instead
+    // of their usual label (the closed chip above the menu still shows
+    // the active one, so the check is scoped to the menu items).
+    expect(
+      find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.text('Codex | Developer | Codex'),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.text('Claude | Developer | Claude'),
+      ),
+      findsNothing,
+    );
+    // One spinner per locked agent entry (Codex-Dev, Claude-Dev, CLuhan).
+    expect(
+      find.descendant(
+        of: find.byType(MenuItemButton),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNWidgets(3),
+    );
+
+    // Merlin isn't an agent: still pickable mid-run.
+    await tester.tap(
+      find.text('Merlin Merge | Branch Master | Quest Table').last,
+    );
+    await tester.pump();
+    expect(session.managerSelected, isTrue);
+
+    // Neither is Bertha.
+    await tester.tap(find.byTooltip('Choose staff'));
+    await tester.pump();
+    await tester.tap(find.text('Bertha | HR | Quest Table').last);
+    await tester.pump();
+    expect(session.hrSelected, isTrue);
+    expect(session.managerSelected, isFalse);
+    expect(session.isBusy, isTrue); // the run itself was untouched
   });
 
   testWidgets('the ChatGPT tab opens next to the quests and back', (

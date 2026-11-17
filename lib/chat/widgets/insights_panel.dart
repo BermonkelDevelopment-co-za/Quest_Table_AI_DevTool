@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../agents/status_line.dart';
 import '../../graph/graph_index.dart';
+import '../../graph/import_graph_view.dart';
 import '../../graph/quest_graph.dart';
 import '../../theme/app_theme.dart';
 import '../agent_stats.dart';
@@ -413,6 +414,38 @@ class _GraphSectionState extends State<_GraphSection> {
         '${report.skipped > 0 ? ' · ${report.skipped} skipped' : ''}';
   }
 
+  Future<void> _openImportGraph(BuildContext context) async {
+    final graph = await widget.graph.importGraph();
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(32),
+        child: SizedBox(
+          width: 900,
+          height: 650,
+          child: Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: ImportGraphView(graph: graph, onOpen: widget.onOpen),
+              ),
+              Positioned(
+                right: 4,
+                top: 4,
+                child: IconButton.filledTonal(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
@@ -420,7 +453,18 @@ class _GraphSectionState extends State<_GraphSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionTitle('Quest Graph'),
+        Row(
+          children: [
+            const Expanded(child: _SectionTitle('Quest Graph')),
+            IconButton(
+              tooltip: 'View the import graph',
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              onPressed: () => _openImportGraph(context),
+              icon: const Icon(Icons.account_tree_outlined),
+            ),
+          ],
+        ),
         Text(_status(), style: muted),
         for (final tool in AgentTool.values)
           Row(
