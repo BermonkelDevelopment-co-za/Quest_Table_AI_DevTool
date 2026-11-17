@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../chat/checks.dart';
 import '../chat/quest_session.dart';
 import '../theme/app_theme.dart';
+import 'accio.dart';
 import 'new_project.dart';
 
 /// One Spellbook tool: in the menu, and as `/<slash>` in the prompt bar.
@@ -48,6 +49,14 @@ final spells = <Spell>[
     icon: Icons.web_outlined,
     cast: (context, session) =>
         showNewProjectDialog(context, session, ProjectKind.react),
+  ),
+  Spell(
+    slash: 'castAccio',
+    label: 'Accio',
+    description: 'Summon files: search the open project with Quest Graph',
+    icon: Icons.auto_fix_high,
+    whileBusy: true,
+    cast: showAccio,
   ),
   Spell(
     slash: 'castStimulation_I',

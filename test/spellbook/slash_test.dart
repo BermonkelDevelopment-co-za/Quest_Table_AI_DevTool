@@ -16,7 +16,13 @@ void main() {
     ];
     const conjure = ['castConjureFlutter'];
     const both = ['castConjureFlutter', 'castConjureReact'];
-    const all = [...both, 'castStimulation_I', 'castStimulation_II'];
+    const all = [
+      ...both,
+      'castAccio',
+      'castStimulation_I',
+      'castStimulation_II',
+    ];
+    expect(slashes('/accio'), ['castAccio']);
     expect(slashes('/'), all);
     expect(slashes('/cast'), all);
     expect(slashes('/stim'), ['castStimulation_I', 'castStimulation_II']);
@@ -62,4 +68,25 @@ void main() {
       expect(session.chat.items, isEmpty); // nothing sent to the chat
     },
   );
+
+  testWidgets('/castAccio opens the summoning search', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final session = QuestSession(
+      chat: ChatController(role: RoleConfig.basic, isPreview: true),
+      locator: FakeLocator(),
+      starter: FakeStarter((_, _) => FakeProcess()).start,
+    );
+    await tester.pumpWidget(QuestTableApp(session: session));
+    await tester.pumpAndSettle();
+    final bar = find.byType(TextField).first;
+    await tester.enterText(bar, '/castAccio');
+    await tester.tap(bar);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Accio'), findsOneWidget);
+    // No project (and so no Quest Graph) in the preview: it says so.
+    expect(find.textContaining('Open a project first'), findsOneWidget);
+  });
 }
