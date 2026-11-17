@@ -1,5 +1,5 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-16 17:40
+Last updated by: Claude Code — 2026-11-17 (Supabase phone-inbox handover)
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
@@ -89,9 +89,34 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   (66k tokens), and the usage pill updated.
 
 ## In progress (exactly where I stopped: file, function, what's left)
-Nothing in progress. Not yet checked by clicking through the Windows app itself (only the tests and the build).
+WAITING ON BERNARD: the Supabase database for the phone inbox (Merlin Merge Portal sync).
+Quest Table's side is built and committed (`ffedc0b`): `lib/cloud/cloud.dart`, `lib/cloud/phone_inbox.dart`,
+"Phone inbox" button on Merlin's board header, `config/cloud.yaml` (URL + publishable key), tests in
+`test/cloud/` (fake cloud only). Nothing has touched the real Supabase project yet.
+Bernard said he'll do the database setup himself shortly; the next agent picks up from "Next steps" 1-4.
 
 ## Next steps (numbered, specific)
+1. SUPABASE DATABASE (Bernard does a-d in the Supabase dashboard; ask him whether it's done before testing):
+   a. SQL Editor -> New query -> paste all of `docs/supabase/merlin_portal.sql` -> Run (safe to re-run).
+      Creates `public.board_cards` (+ RLS: users only see own rows, updated_at trigger) and the private
+      `card-photos` storage bucket with per-user folder policies.
+   b. Check: Table Editor shows `board_cards`; Storage shows `card-photos`.
+   c. Authentication -> Emails -> SMTP: host `smtp.resend.com`, port 465, user `resend`, password = Bernard's
+      Resend API key (ONLY in Supabase, never in a repo or config file); sender on a domain verified in Resend
+      (without one Resend only delivers to Bernard's own Resend email).
+   d. Authentication -> Emails -> Magic Link template = his code template with `{{ .Token }}` (6-digit code);
+      email OTP length = 6.
+2. FIRST REAL TEST (after 1): run the Windows app, open any project, pick Merlin, click "Phone inbox", enter
+   Bernard's email -> "Email me a code" -> type the code -> "Sign in". Expect "Nothing new from your phone."
+   Then add a row by hand in Table Editor (title only, project `inbox`, user_id = his user id from
+   Authentication -> Users) and press Refresh: it should list; "To Ideas" puts it on the board and sets the
+   row's project to the folder name. If sign-in fails, check Supabase Auth logs and the SMTP settings first.
+   Code paths: `SupabaseCloud.sendCode/verifyCode` (signInWithOtp + verifyOTP type email), `inbox()` (project =
+   'inbox'), `claim()`, `QuestSession.takeFromInbox` (downloads photos to temp, `Board.addPhoto` copies them).
+3. PORTAL (phone app, `C:\flutterapps\merlin_merge_portal`): give Clyde the quest in
+   `docs/supabase/portal_brief.md` (swap sqflite for Supabase, same code sign-in, insert phone cards with
+   project 'inbox', show taken cards read-only under "On a board"; photos via `card-photos` = optional v1.1).
+4. Then end-to-end: card on phone -> Quest Table Phone inbox -> To Ideas -> phone shows it under that project.
 - ⏰ REMINDER (Bernard asked to do this later, 2026-11-16): measure Quest Graph on a BIGGER project.
   Run a few similar, vaguer quests on e.g. `C:\flutterapps\mzansi_mage` or `C:\flutterapps\pigeon_pedigree_pro`,
   once with the Insights "uses it" switch ON and once OFF, and compare tool calls, new/cached/output tokens and
@@ -193,6 +218,15 @@ Nothing in progress. Not yet checked by clicking through the Windows app itself 
 5. The app commits after each step (`commit_by: app`) with `handoff: <Role> (<tool>) → <next>`.
 
 ## Gotchas / notes (bugs found, decisions made, things to avoid)
+- Supabase decisions (2026-11-17): sign-in = email + 6-digit OTP code via Resend SMTP (not magic links: a
+  desktop app can't catch the link redirect). Phone cards always go to project 'inbox'; Quest Table moves them
+  onto the OPEN project's board. Keys: the publishable key in `config/cloud.yaml` is client-safe and committed;
+  the Resend key and Supabase service-role key must never be in any repo/config. If `config/cloud.yaml` is
+  missing/empty or Supabase fails to start, `cloud` is null and the Phone inbox button simply doesn't show.
+- Bernard skipped `npx skills add supabase/agent-skills` for now (installs agent instructions; revisit later).
+- Commit `ffedc0b` also swept in pre-existing uncommitted work that wasn't from this session: the Dart import-graph
+  view (`lib/graph/import_graph_view.dart`, graph index changes, `test/graph/graph_index_test.dart`), Stimulation II
+  panel tweaks and regenerated plugin registrants. Bernard was told; check with him before reverting any of it.
 - Web preview: `lib/graph/graph_index.dart` opens SQLite through `sqlite_open_io.dart` / `sqlite_open_stub.dart` (conditional import on dart.library.ffi), so `flutter build web` works again. Keep sqlite3 imports out of other files (use `package:sqlite3/common.dart`). `.claude/launch.json` has a `web-preview` server on 8090.
 - Decisions: one Developer role (Codex first, Claude backup) plus a Claude-only Legal Advisor. No Planner/QA/Reviewer roles (token cost).
 - Agents run one at a time, never in parallel on the same folder.
