@@ -10,13 +10,16 @@ ShellProcess? startShell({
   required String? workingDirectory,
   required int rows,
   required int columns,
+  String executable = 'powershell.exe',
+  List<String> arguments = const ['-NoLogo'],
+  Map<String, String> environment = const {},
 }) {
   if (!Platform.isWindows) return null;
   final pty = Pty.start(
-    'powershell.exe',
-    arguments: const ['-NoLogo'],
+    executable,
+    arguments: arguments,
     workingDirectory: workingDirectory,
-    environment: Platform.environment,
+    environment: {...Platform.environment, ...environment},
     rows: rows,
     columns: columns,
   );

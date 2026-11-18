@@ -24,13 +24,20 @@ typedef ShellStarter =
       required int columns,
     });
 
-/// PowerShell in a Windows pseudo-console. Swapped for a fake in tests.
+/// PowerShell (or [executable]) in a Windows pseudo-console. Swapped for a
+/// fake in tests.
 ShellProcess? startShell({
   required String? workingDirectory,
   required int rows,
   required int columns,
+  String executable = 'powershell.exe',
+  List<String> arguments = const ['-NoLogo'],
+  Map<String, String> environment = const {},
 }) => platform.startShell(
   workingDirectory: workingDirectory,
   rows: rows,
   columns: columns,
+  executable: executable,
+  arguments: arguments,
+  environment: environment,
 );

@@ -18,6 +18,7 @@ import '../terminal/terminal_panel.dart';
 import '../spellbook/spellbook.dart';
 import '../theme/app_theme.dart';
 import '../theme/galaxy_backdrop.dart';
+import '../lazyvim/lazyvim_tab.dart';
 import '../vscode/vscode_tab.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
@@ -62,6 +63,9 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// Same for VS Code: its server only starts once the tab is opened.
   bool _vscodeOpened = false;
+
+  /// And LazyVim: Neovim only starts once its tab is opened.
+  bool _lazyVimOpened = false;
 
   bool _insightsOpen = false;
   bool _terminalOpen = false;
@@ -111,6 +115,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _tab = tab;
     if (tab == _Tab.chatGpt) _chatGptOpened = true;
     if (tab == _Tab.vscode) _vscodeOpened = true;
+    if (tab == _Tab.lazyVim) _lazyVimOpened = true;
   });
 
   Future<void> _pickProject() async {
@@ -190,6 +195,9 @@ class _ChatScreenState extends State<ChatScreen> {
                       _chatGptOpened ? const ChatGptTab() : const SizedBox(),
                       _vscodeOpened
                           ? VsCodeTab(session: _session)
+                          : const SizedBox(),
+                      _lazyVimOpened
+                          ? LazyVimTab(session: _session)
                           : const SizedBox(),
                     ],
                   ),
@@ -528,7 +536,7 @@ class _WorkingLine extends StatelessWidget {
   }
 }
 
-enum _Tab { quests, chatGpt, vscode }
+enum _Tab { quests, chatGpt, vscode, lazyVim }
 
 class _Header extends StatelessWidget {
   const _Header({
@@ -670,6 +678,11 @@ class _Header extends StatelessWidget {
                 value: _Tab.vscode,
                 icon: Icon(Icons.code, size: 16),
                 label: Text('VS Code'),
+              ),
+              ButtonSegment(
+                value: _Tab.lazyVim,
+                icon: Icon(Icons.edit_note, size: 16),
+                label: Text('LazyVim'),
               ),
             ],
             selected: {tab},
