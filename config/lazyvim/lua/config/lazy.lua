@@ -22,7 +22,6 @@ require("lazy").setup({
     { import = "plugins" },
     -- Make sure Telescope is installed
     { "nvim-telescope/telescope.nvim", dependencies = { "nvim-lua/plenary.nvim" } },
-    { "nvim-telescope/telescope-fzf-native.nvim", build = "make" },
   },
   defaults = {
     -- By default, only LazyVim plugins will be lazy-loaded. Your custom plugins will load during startup.
