@@ -6,8 +6,8 @@ import '../quest_session.dart';
 import 'walking_wizard.dart';
 
 /// Shown in the middle of an empty chat: the project and branch, recent
-/// projects to switch to, and the folder picker, with a little wizard
-/// walking along the top.
+/// chats (with the project each is from) to jump back into, and the folder
+/// picker, with a little wizard walking along the top.
 class StartCard extends StatelessWidget {
   const StartCard({
     required this.session,
@@ -18,15 +18,15 @@ class StartCard extends StatelessWidget {
   final QuestSession session;
   final VoidCallback onChooseFolder;
 
-  /// Recent projects listed below the current one, at most.
+  /// Recent quests listed below the current project, at most.
   static const recentCount = 3;
 
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
     final dir = session.projectDir;
-    final recent = (session.store?.projects ?? const <ProjectEntry>[])
-        .where((p) => dir == null || !samePath(p.path, dir))
+    final recent = (session.store?.quests ?? const <QuestSummary>[])
+        .where((q) => dir == null || !samePath(q.project, dir))
         .take(recentCount);
     return Center(
       child: SingleChildScrollView(
@@ -65,14 +65,14 @@ class StartCard extends StatelessWidget {
                   const SizedBox(height: 12),
                   _Box(
                     children: [
-                      for (final project in recent)
+                      for (final q in recent)
                         _Line(
                           icon: Icons.history,
-                          text: project.name,
-                          detail: 'Recent',
+                          text: q.title,
+                          detail: _projectName(q.project),
                           onTap: session.isBusy
                               ? null
-                              : () => session.openProject(project.path),
+                              : () => session.openQuest(q),
                         ),
                       _Line(
                         icon: Icons.create_new_folder_outlined,
@@ -88,6 +88,11 @@ class StartCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _projectName(String path) {
+    final parts = path.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty);
+    return parts.isEmpty ? path : parts.last;
   }
 }
 

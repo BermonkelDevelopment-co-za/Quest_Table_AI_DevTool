@@ -30,6 +30,22 @@ void main() {
       Uri.parse('http://127.0.0.1:52341?tkn=abc'),
     );
     expect(VsCodeServer.readyUrl('Downloading server 40%'), isNull);
+    // The licence/privacy banner printed before it also has a URL in it;
+    // that one must be ignored, or the tab loads that page instead.
+    expect(
+      VsCodeServer.readyUrl(
+        '* the Visual Studio Code Server License Terms '
+        '(https://aka.ms/vscode-server-license) and',
+      ),
+      isNull,
+    );
+    expect(
+      VsCodeServer.readyUrl(
+        '* the Microsoft privacy statement '
+        '(https://privacy.microsoft.com/en-us/privacystatement).',
+      ),
+      isNull,
+    );
   });
 
   testWidgets('the VS Code tab asks to accept the licence first', (

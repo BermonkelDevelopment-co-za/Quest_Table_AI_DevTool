@@ -113,6 +113,10 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   Stimulation I (`/castStimulation_I`): `runner_game.dart` (pure rules: jump, gravity, bugs/failed
   builds, score, speed-up) and `runner_strip.dart` (the wizard running on top of the prompt bar; click or ↑ to jump;
   best score saved as `gameBest` in settings.json). Playable while agents work (`Spell.whileBusy`).
+- `lib/jutsu/jutsu_panel.dart`: Jutsu = the agents' plugins (Ponytail level per agent, Quest Graph on/off per agent +
+  View graph), on an upright scroll (`assets/jutsu/scroll_rod_top|parchment|rod_bottom.png`) that unrolls upwards,
+  resting on the prompt bar; opened by the closed-scroll button left of the model chip. `lib/graph/quest_graph_panel.dart`:
+  the import-graph map flush on the prompt bar (bar width, square corners), from the jutsu, Insights or `/jutsuQuestGraph`.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),
@@ -124,6 +128,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   - `developer.yaml`: Developer role (Codey on Codex first, Clyde on Claude as backup)
   - `qa.yaml`: QA Engineer (Bugsy on Codex, Clueso on Claude; may only edit test/)
   - `security.yaml`: Security Reviewer (Cobalt on Codex, Clasp on Claude; read-only, reports only)
+  - `risk.yaml`: Risk Ranger (Twinkle Toes, Claude only, so no handover; writes docs/risk/REGISTER-<date>.md
+    with High/Medium/Low sections; points security/legal risks at those roles instead of reviewing them itself)
   - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
   - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `switch_when` (only its usage %),
     `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools).

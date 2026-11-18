@@ -54,9 +54,17 @@ class VsCodeServer {
 
   /// The address it prints when ready, e.g.
   /// "Web UI available at http://127.0.0.1:52341?tkn=…".
+  ///
+  /// Only this exact line counts: earlier lines in the licence/privacy
+  /// banner also contain a URL (e.g. https://aka.ms/vscode-server-license),
+  /// and picking up the first URL seen in any line would load that instead
+  /// of the real server address.
   static Uri? readyUrl(String line) {
-    final match = RegExp(r'https?://[^\s]+').firstMatch(line);
-    return match == null ? null : Uri.tryParse(match.group(0)!);
+    final match = RegExp(
+      r'Web UI available at\s+(\S+)',
+      caseSensitive: false,
+    ).firstMatch(line);
+    return match == null ? null : Uri.tryParse(match.group(1)!);
   }
 
   /// Starts it on [folder] and waits until it's ready. The first start

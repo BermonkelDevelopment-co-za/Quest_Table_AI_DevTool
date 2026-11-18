@@ -23,7 +23,9 @@ void main() {
       'castStimulation_II',
     ];
     expect(slashes('/accio'), ['castAccio']);
-    expect(slashes('/'), all);
+    // "/" lists everything, the jutsu commands too.
+    expect(slashes('/'), [...all.take(3), 'jutsuQuestGraph', ...all.skip(3)]);
+    expect(slashes('/jutsu'), ['jutsuQuestGraph']);
     expect(slashes('/cast'), all);
     expect(slashes('/stim'), ['castStimulation_I', 'castStimulation_II']);
     expect(slashes('/castStimulation_II'), ['castStimulation_II']);

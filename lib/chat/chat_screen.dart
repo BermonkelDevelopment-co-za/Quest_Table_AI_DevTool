@@ -10,7 +10,9 @@ import '../board/board_panel.dart';
 import '../chatgpt/chatgpt_tab.dart';
 import '../game/climber_panel.dart';
 import '../game/runner_strip.dart';
+import '../graph/quest_graph_panel.dart';
 import '../hr/hr_panel.dart';
+import '../jutsu/jutsu_panel.dart';
 import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
 import '../spellbook/spellbook.dart';
@@ -256,6 +258,24 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
           _windowCentered(
             _centered(
+              Column(
+                children: [
+                  JutsuPanel(
+                    session: _session,
+                    open: _session.jutsuOpen,
+                    maxHeight: constraints.maxHeight - 260,
+                  ),
+                  QuestGraphPanel(
+                    session: _session,
+                    open: _session.graphOpen,
+                    maxHeight: constraints.maxHeight - 260,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _windowCentered(
+            _centered(
               Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: Column(
@@ -286,7 +306,8 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
-                    if (BoardNote.visibleFor(_session)) ...[
+                    if (BoardNote.visibleFor(_session) &&
+                        !_otherWindowOnBar) ...[
                       BoardNote(session: _session),
                       const SizedBox(height: 10),
                     ],
@@ -302,11 +323,47 @@ class _ChatScreenState extends State<ChatScreen> {
                       ),
                       const SizedBox(height: 10),
                     ],
+                    if (_session.miniGameNotice case final text?) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.quest.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: context.quest.violet.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                text,
+                                style: const TextStyle(fontSize: 13.5),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Dismiss',
+                              visualDensity: VisualDensity.compact,
+                              iconSize: 16,
+                              onPressed: _session.dismissMiniGameNotice,
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                     // Once the chat has started, the little wizard leaves the
                     // start card and strolls along the top of the prompt bar.
+                    // He steps off while another window sits on the bar
+                    // instead (the board, jutsu scroll, HR or the climb),
+                    // and comes back once it closes.
                     if (_session.gameOn)
                       _windowCenteredGame()
-                    else if (!_showStartCard)
+                    else if (!_showStartCard && !_otherWindowOnBar)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 24),
                         child: Transform.translate(
@@ -420,6 +477,15 @@ class _ChatScreenState extends State<ChatScreen> {
   /// Nothing asked yet (no project, or a new quest).
   bool get _showStartCard =>
       !_chat.items.any((item) => item is UserPrompt) && !_session.isBusy;
+
+  /// The board, jutsu scroll, HR or the climb is sitting on the bar, so the
+  /// wizard steps aside instead of overlapping it.
+  bool get _otherWindowOnBar =>
+      _session.climberOn ||
+      _session.jutsuOpen ||
+      _session.graphOpen ||
+      _session.managerSelected ||
+      _session.hrSelected;
 
   /// A full-width column of at most [_columnWidth], centred in the window.
   /// The full width makes short entries (like a step row) start at the left

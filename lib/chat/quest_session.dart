@@ -95,6 +95,24 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The jutsu scroll (plugins) is open above the prompt bar.
+  bool jutsuOpen = false;
+
+  void setJutsuOpen(bool on) {
+    jutsuOpen = on;
+    if (on) graphOpen = false;
+    notifyListeners();
+  }
+
+  /// The Quest Graph map is open on the prompt bar.
+  bool graphOpen = false;
+
+  void setGraphOpen(bool on) {
+    graphOpen = on;
+    if (on) jutsuOpen = false;
+    notifyListeners();
+  }
+
   void setGameOn(bool on) {
     gameOn = on;
     notifyListeners();
@@ -122,6 +140,31 @@ class QuestSession extends ChangeNotifier {
     if (score <= climberBest) return;
     climberBest = score;
     _saveSettings();
+    notifyListeners();
+  }
+
+  /// Set when a mini-game auto-closes because the run finished while the
+  /// player had already died; shown near the bar until dismissed.
+  String? miniGameNotice;
+
+  void dismissMiniGameNotice() {
+    miniGameNotice = null;
+    notifyListeners();
+  }
+
+  /// Closes Stimulation I/II and leaves its final score as [miniGameNotice].
+  void closeMiniGame({required bool climber, required int score}) {
+    if (climber) {
+      climberOn = false;
+      miniGameNotice = score >= climberBest && score > 0
+          ? 'Stimulation II closed — new best height: $score!'
+          : 'Stimulation II closed — height: $score';
+    } else {
+      gameOn = false;
+      miniGameNotice = score >= gameBest && score > 0
+          ? 'Stimulation I closed — new best score: $score!'
+          : 'Stimulation I closed — score: $score';
+    }
     notifyListeners();
   }
 
@@ -333,10 +376,44 @@ class QuestSession extends ChangeNotifier {
   void _afterRun() {
     boardNoteHidden = false;
     notifyListeners();
-    final next = _board?.cards
+    _runNextOnBoard();
+  }
+
+  /// Turns Auto-start on or off: skips the start confirmation, and while
+  /// on, works through To do with the dev team's first developer until
+  /// none are left, then turns itself off. Switching it off while a quest
+  /// is running just stops it picking up the next card once that one ends.
+  void setBoardAutoStart(bool on) {
+    final board = _board;
+    if (board == null) return;
+    board.setAutoStart(on);
+    if (on) _runNextOnBoard();
+  }
+
+  /// Starts the next card explicitly dropped on an agent while busy
+  /// ("Queued"), or — while Auto-start is on — the next plain To do card
+  /// with the dev team's first developer.
+  void _runNextOnBoard() {
+    final board = _board;
+    if (board == null || isBusy) return;
+    final queued = board.cards
         .where((c) => c.badge == TaskCard.queued && c.agent != null)
         .firstOrNull;
-    if (next != null && !isBusy) unawaited(startCard(next, next.agent!));
+    if (queued != null) {
+      unawaited(startCard(queued, queued.agent!));
+      return;
+    }
+    if (!board.autoStart) return;
+    final next = board
+        .inColumn(BoardColumn.todo)
+        .where((c) => c.badge != TaskCard.queued)
+        .firstOrNull;
+    final dev = devRole;
+    if (next == null || dev == null) {
+      board.setAutoStart(false);
+      return;
+    }
+    unawaited(startCard(next, dev.order.first));
   }
 
   /// The roles Bernard can switch between, e.g. Developer and Legal Advisor.

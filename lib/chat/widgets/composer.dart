@@ -323,7 +323,15 @@ class _ComposerState extends State<Composer> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                if (!manager) ...[_modelMenu(agent), const SizedBox(width: 6)],
+                if (!manager) ...[
+                  _JutsuButton(
+                    open: _session.jutsuOpen,
+                    onPressed: () => _session.setJutsuOpen(!_session.jutsuOpen),
+                  ),
+                  const SizedBox(width: 2),
+                  _modelMenu(agent),
+                  const SizedBox(width: 6),
+                ],
                 _sendButton(quest),
               ],
             ),
@@ -611,39 +619,6 @@ class _ComposerState extends State<Composer> {
           ],
           child: const Text('Effort'),
         ),
-        SubmenuButton(
-          leadingIcon: const PonytailLogo(size: 20),
-          trailingIcon: Text(
-            _session.ponytail.forTool(agent)
-                ? settings.ponytail.label
-                : 'Not installed',
-            style: TextStyle(fontSize: 13, color: quest.muted),
-          ),
-          menuChildren: [
-            for (final level in PonytailLevel.values)
-              MenuItemButton(
-                trailingIcon: level == settings.ponytail
-                    ? const Icon(Icons.check, size: 18)
-                    : null,
-                onPressed: () => _session.setPonytail(agent, level),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 260),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(level.label),
-                      Text(
-                        level.description,
-                        style: TextStyle(fontSize: 12, color: quest.muted),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-          child: const Text('Ponytail'),
-        ),
       ],
       builder: (context, controller, _) => _ChipButton(
         tooltip: 'Model and effort for ${agent.label}',
@@ -847,4 +822,25 @@ class _SpellSuggestions extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The jutsu (plugins) button: a closed scroll that opens the jutsu scroll.
+class _JutsuButton extends StatelessWidget {
+  const _JutsuButton({required this.open, required this.onPressed});
+
+  final bool open;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: open ? 'Roll up the jutsu scroll' : 'Jutsu (plugins)',
+    isSelected: open,
+    visualDensity: VisualDensity.compact,
+    onPressed: onPressed,
+    icon: Image.asset(
+      'assets/jutsu/scroll_closed.png',
+      height: 24,
+      semanticLabel: 'Jutsu',
+    ),
+  );
 }

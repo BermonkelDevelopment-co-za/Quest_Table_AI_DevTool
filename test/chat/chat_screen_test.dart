@@ -11,6 +11,7 @@ import 'package:quest_table/chat/demo_conversation.dart';
 import 'package:quest_table/chat/quest_session.dart';
 import 'package:quest_table/chat/widgets/insights_panel.dart';
 import 'package:quest_table/chat/widgets/quest_sidebar.dart';
+import 'package:quest_table/chat/widgets/walking_wizard.dart';
 import 'package:quest_table/main.dart';
 import 'package:quest_table/roles/role_config.dart';
 
@@ -102,6 +103,36 @@ void main() {
     );
     expect(find.text('Quest passed from Codex to Claude'), findsOneWidget);
   });
+
+  testWidgets(
+    'the wizard steps off the bar while the climb sits on it, and comes '
+    'back once it closes',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final chat = ChatController(role: role, isPreview: true);
+      loadDemoConversation(chat);
+      final session = QuestSession(
+        chat: chat,
+        roles: const [role, legal],
+        locator: FakeLocator(),
+        starter: FakeStarter((_, _) => FakeProcess()).start,
+      );
+      await tester.pumpWidget(QuestTableApp(session: session));
+      await tester.pumpAndSettle();
+      expect(find.byType(WalkingWizard), findsOneWidget);
+
+      session.setClimberOn(true);
+      await tester.pumpAndSettle();
+      expect(find.byType(WalkingWizard), findsNothing);
+      expect(find.byTooltip('Stop playing'), findsOneWidget);
+
+      session.setClimberOn(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(WalkingWizard), findsOneWidget);
+    },
+  );
 
   testWidgets('a step group opens to show its steps', (tester) async {
     await pumpApp(tester);
@@ -372,8 +403,9 @@ void main() {
     );
     expect(inSidebar('pigeon_pedigree_pro'), findsOneWidget);
     expect(inSidebar('quest_table'), findsOneWidget);
-    // Under its project and in Recents.
-    expect(find.text('Build the pedigree scanner'), findsNWidgets(2));
+    // Under its project and in Recents in the sidebar, plus the start
+    // card's own recent-quests list underneath (no project chosen yet).
+    expect(find.text('Build the pedigree scanner'), findsNWidgets(3));
     expect(find.text('Recents'), findsOneWidget);
 
     // Clicking a project opens it.
@@ -401,8 +433,6 @@ void main() {
 
     await tester.tap(find.byTooltip('Model and effort for Claude'));
     await tester.pumpAndSettle();
-    // The Ponytail submenu carries its logo.
-    expect(find.bySemanticsLabel('Ponytail'), findsOneWidget);
     await tester.tap(find.text('Effort'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('High'));

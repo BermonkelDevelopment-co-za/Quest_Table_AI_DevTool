@@ -59,6 +59,14 @@ final spells = <Spell>[
     cast: showAccio,
   ),
   Spell(
+    slash: 'jutsuQuestGraph',
+    label: 'Quest Graph',
+    description: 'The jutsu map: how the project\'s files connect',
+    icon: Icons.account_tree_outlined,
+    whileBusy: true,
+    cast: _castQuestGraph,
+  ),
+  Spell(
     slash: 'castStimulation_I',
     label: 'Stimulation I',
     description: 'The wizard runs on the prompt bar while agents work',
@@ -75,6 +83,12 @@ final spells = <Spell>[
     cast: (context, session) => session.setClimberOn(true),
   ),
 ];
+
+/// Opens the Quest Graph map on the prompt bar.
+void _castQuestGraph(BuildContext context, QuestSession session) {
+  // Without a project the map says to open one.
+  session.setGraphOpen(true);
+}
 
 /// The spells matching what's typed in the prompt bar, ignoring case:
 /// the start of the name ("/castCon") or of any word in it ("/flutter",
@@ -273,6 +287,10 @@ class _NewProjectDialogState extends State<_NewProjectDialog> {
     // Parchment is light in both themes, so the pages always use the light
     // theme with dark ink.
     final light = buildQuestTheme(Brightness.light);
+    final inkBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(6),
+      borderSide: const BorderSide(color: _ink, width: 1),
+    );
     return Dialog(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -284,11 +302,65 @@ class _NewProjectDialogState extends State<_NewProjectDialog> {
           aspectRatio: _bookAspect,
           child: Theme(
             data: light.copyWith(
-              inputDecorationTheme: const InputDecorationTheme(
+              // Ink on parchment instead of Material's blue, so the form
+              // reads like it belongs on the page rather than floating
+              // on top of it.
+              inputDecorationTheme: InputDecorationTheme(
                 isDense: true,
                 filled: true,
-                fillColor: Color(0x22FFFFFF),
-                border: OutlineInputBorder(),
+                fillColor: const Color(0x14000000),
+                labelStyle: const TextStyle(color: _ink),
+                floatingLabelStyle: const TextStyle(
+                  color: _goldDark,
+                  fontWeight: FontWeight.w600,
+                ),
+                hintStyle: TextStyle(color: _ink.withValues(alpha: 0.45)),
+                border: inkBorder,
+                enabledBorder: inkBorder,
+                disabledBorder: inkBorder.copyWith(
+                  borderSide: BorderSide(color: _ink.withValues(alpha: 0.3)),
+                ),
+                focusedBorder: inkBorder.copyWith(
+                  borderSide: const BorderSide(color: _goldDark, width: 1.6),
+                ),
+              ),
+              textSelectionTheme: const TextSelectionThemeData(
+                cursorColor: _ink,
+                selectionHandleColor: _goldDark,
+              ),
+              checkboxTheme: CheckboxThemeData(
+                side: const BorderSide(color: _ink, width: 1.2),
+                fillColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? _goldDark
+                      : Colors.transparent,
+                ),
+                checkColor: const WidgetStatePropertyAll(Color(0xFFF6ECD8)),
+              ),
+              outlinedButtonTheme: OutlinedButtonThemeData(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _ink,
+                  side: const BorderSide(color: _ink),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              textButtonTheme: TextButtonThemeData(
+                style: TextButton.styleFrom(foregroundColor: _goldDark),
+              ),
+              filledButtonTheme: FilledButtonThemeData(
+                style: FilledButton.styleFrom(
+                  backgroundColor: _goldDark,
+                  foregroundColor: const Color(0xFFF6ECD8),
+                  disabledBackgroundColor: _goldDark.withValues(alpha: 0.35),
+                  disabledForegroundColor: const Color(
+                    0xFFF6ECD8,
+                  ).withValues(alpha: 0.7),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
               ),
             ),
             child: DefaultTextStyle.merge(
@@ -316,6 +388,8 @@ class _NewProjectDialogState extends State<_NewProjectDialog> {
   static const _bookWidth = 900.0;
   static const _bookAspect = 1200 / 749;
   static const _ink = Color(0xFF3B2716);
+  // The book's gold hardware colour, for the form's borders and buttons.
+  static const _goldDark = Color(0xFF8B5A2B);
 
   Widget _page({required bool left, required Widget child}) => Positioned.fill(
     child: FractionallySizedBox(

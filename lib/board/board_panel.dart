@@ -328,7 +328,7 @@ class _BoardPanelState extends State<BoardPanel> {
                       child: Column(
                         children: [
                           _resizeHandle(maxHeight),
-                          _header(context, board),
+                          _header(context),
                           const SizedBox(height: 8),
                           Expanded(child: _columns(context, board)),
                         ],
@@ -390,7 +390,7 @@ class _BoardPanelState extends State<BoardPanel> {
     ),
   );
 
-  Widget _header(BuildContext context, Board board) {
+  Widget _header(BuildContext context) {
     final quest = context.quest;
     final manager = _session.manager;
     final dev = _session.devRole!;
@@ -423,25 +423,7 @@ class _BoardPanelState extends State<BoardPanel> {
           ),
           const SizedBox(width: 10),
         ],
-        Tooltip(
-          message: 'Start dropped cards without asking first',
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Auto-start',
-                style: TextStyle(fontSize: 12.5, color: quest.muted),
-              ),
-              Transform.scale(
-                scale: 0.7,
-                child: Switch(
-                  value: board.autoStart,
-                  onChanged: board.setAutoStart,
-                ),
-              ),
-            ],
-          ),
-        ),
+        _AutoStartSwitch(session: _session),
       ],
     );
   }
@@ -464,6 +446,42 @@ class _BoardPanelState extends State<BoardPanel> {
 }
 
 /// Codey or Clyde in the board's header: drop a card here to start it.
+/// Skips the start confirmation and, once idle, works through To do one
+/// card at a time with the dev team's first developer until it runs out.
+/// Shown both in the board header and in Merlin's note above the prompt
+/// bar, so it's reachable without opening the full board.
+class _AutoStartSwitch extends StatelessWidget {
+  const _AutoStartSwitch({required this.session});
+
+  final QuestSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final quest = context.quest;
+    return Tooltip(
+      message:
+          'Start without asking first, and keep working through To do '
+          'until it runs out',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Auto-start',
+            style: TextStyle(fontSize: 12.5, color: quest.muted),
+          ),
+          Transform.scale(
+            scale: 0.7,
+            child: Switch(
+              value: session.board!.autoStart,
+              onChanged: session.setBoardAutoStart,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _AgentDrop extends StatelessWidget {
   const _AgentDrop({required this.session, required this.tool});
 
@@ -634,7 +652,11 @@ class _DraggableCard extends StatelessWidget {
     final tile = _CardTile(card: card, board: board, session: session);
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
-      child: LongPressDraggable<TaskCard>(
+      // A plain Draggable, not LongPressDraggable: this is mouse-driven
+      // desktop, and a long-press recognizer cancels as soon as the mouse
+      // moves before the hold finishes, so a normal click-and-drag never
+      // started the drag at all.
+      child: Draggable<TaskCard>(
         data: card,
         feedback: Material(
           elevation: 6,
@@ -800,7 +822,8 @@ class _Badge extends StatelessWidget {
 }
 
 /// The Branch Master's note above the prompt bar while a developer is
-/// picked and idle: the To do cards, ready to start with the current agent.
+/// picked and idle: the To do cards, each with a "Start with" button per
+/// developer, since a card not dragged onto one of them is open to either.
 class BoardNote extends StatelessWidget {
   const BoardNote({required this.session, super.key});
 
@@ -829,8 +852,7 @@ class BoardNote extends StatelessWidget {
         .inColumn(BoardColumn.todo)
         .where((c) => c.badge != TaskCard.queued)
         .toList();
-    final agent = session.chat.activeAgent;
-    final name = session.devRole!.speaker(agent).name;
+    final dev = session.devRole!;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
       decoration: BoxDecoration(
@@ -863,6 +885,8 @@ class BoardNote extends StatelessWidget {
                   style: const TextStyle(fontSize: 13.5),
                 ),
               ),
+              _AutoStartSwitch(session: session),
+              const SizedBox(width: 4),
               TextButton(
                 onPressed: session.selectManager,
                 child: const Text('Open board'),
@@ -889,11 +913,13 @@ class BoardNote extends StatelessWidget {
                   _Badge(card.badge!),
                   const SizedBox(width: 6),
                 ],
-                TextButton(
-                  // Picking it here is the confirmation.
-                  onPressed: () => session.startCard(card, agent),
-                  child: Text('Start with $name'),
-                ),
+                // Not dragged onto one of them: either can pick it up.
+                for (final tool in dev.order)
+                  TextButton(
+                    // Picking it here is the confirmation.
+                    onPressed: () => session.startCard(card, tool),
+                    child: Text('Start with ${dev.speaker(tool).name}'),
+                  ),
               ],
             ),
         ],

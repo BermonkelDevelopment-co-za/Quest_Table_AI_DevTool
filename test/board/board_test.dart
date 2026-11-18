@@ -212,6 +212,94 @@ void main() {
     });
   });
 
+  group('Auto-start queue', () {
+    // The fixture is Claude's stream format, so Claude must be the dev
+    // team's first developer for these two tests.
+    const dev = RoleConfig(
+      name: 'Developer',
+      order: [AgentTool.claude, AgentTool.codex],
+      sharedInstructions: '',
+      responsibilities: '',
+      tuning: {},
+      personas: {
+        AgentTool.codex: Persona(name: 'Codey'),
+        AgentTool.claude: Persona(name: 'Clyde'),
+      },
+    );
+
+    QuestSession makeSession(FakeStarter starter) =>
+        QuestSession(
+            chat: ChatController(role: dev),
+            roles: const [dev],
+            locator: FakeLocator(),
+            starter: starter.start,
+            branchReader: (dir) async => 'main',
+            store: MemoryQuestStore(),
+            boardStore: MemoryBoardStore(),
+          )
+          ..autoHandover = false
+          ..openProject(r'C:\flutterapps\demo');
+
+    test('starts the first To do card right away, chains through To do, '
+        'then turns itself off once none are left', () async {
+      final starter = FakeStarter(
+        (exe, args) => args.contains('/usage')
+            ? FakeProcess.fixture('claude_usage_report.jsonl')
+            : _claudeEndingWith('DONE'),
+      );
+      final session = makeSession(starter);
+      final board = session.board!;
+      final cardA = board.add('Task A');
+      final cardB = board.add('Task B');
+
+      session.setBoardAutoStart(true);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(cardA.column, BoardColumn.done);
+      expect(cardB.column, BoardColumn.done);
+      expect(board.autoStart, isFalse);
+    });
+
+    test('turning it off while a quest runs stops it starting the next card '
+        'once that one finishes', () async {
+      final running = FakeProcess(runUntilKilled: true);
+      var first = true;
+      final starter = FakeStarter((exe, args) {
+        if (args.contains('/usage')) {
+          return FakeProcess.fixture('claude_usage_report.jsonl');
+        }
+        if (first) {
+          first = false;
+          return running;
+        }
+        return _claudeEndingWith('DONE');
+      });
+      final session = makeSession(starter);
+      final board = session.board!;
+      final cardA = board.add('Task A');
+      final cardB = board.add('Task B');
+
+      session.setBoardAutoStart(true);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(session.isBusy, isTrue);
+      expect(cardA.column, BoardColumn.inProgress);
+
+      session.setBoardAutoStart(false);
+      running.kill();
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+
+      // Killing it ends the run early, so Task A lands back in To do with
+      // a badge — but Task B is never touched: Auto-start was off by the
+      // time Task A's run ended, so it didn't chain to the next card.
+      expect(cardA.column, BoardColumn.todo);
+      expect(cardA.badge, isNotNull);
+      expect(cardB.column, BoardColumn.todo);
+      expect(cardB.badge, isNull);
+      expect(cardB.agent, isNull);
+      expect(board.autoStart, isFalse);
+    });
+  });
+
   testWidgets(
     'picking the Branch Master opens the board; other staff closes it',
     (tester) async {
@@ -231,9 +319,11 @@ void main() {
       await tester.pumpWidget(QuestTableApp(session: session));
       await tester.pumpAndSettle();
 
-      // Merlin's note shows the waiting task above the bar.
+      // Merlin's note shows the waiting task above the bar, open to
+      // either developer since it wasn't dragged onto one of them.
       expect(find.textContaining('1 task waiting'), findsOneWidget);
       expect(find.text('Start with Codey'), findsOneWidget);
+      expect(find.text('Start with Clyde'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Choose staff'));
       await tester.pumpAndSettle();
@@ -260,6 +350,72 @@ void main() {
       expect(session.managerSelected, isFalse);
       expect(find.text("Merlin Merge's board").hitTestable(), findsNothing);
       expect(find.textContaining('2 tasks waiting'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a card can be dragged straight into another column, without a long '
+    'press first',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final boards = MemoryBoardStore();
+      final card = boards
+          .load('preview')
+          .add('Drag me', column: BoardColumn.todo);
+      final session = QuestSession(
+        chat: ChatController(role: _dev, isPreview: true),
+        roles: const [_dev, _legal],
+        locator: FakeLocator(),
+        starter: FakeStarter((_, _) => FakeProcess()).start,
+        boardStore: boards,
+        manager: const BoardManager(name: 'Merlin Merge', short: 'Merlin'),
+      );
+      await tester.pumpWidget(QuestTableApp(session: session));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Choose staff'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Merlin Merge | Branch Master | Quest Table').last,
+      );
+      await tester.pumpAndSettle();
+      expect(card.column, BoardColumn.todo);
+
+      // A plain click-and-drag, with no pause to wait out a long press:
+      // from "To do" across into "In progress".
+      await tester.drag(find.text('Drag me'), const Offset(270, 0));
+      await tester.pumpAndSettle();
+
+      expect(card.column, BoardColumn.inProgress);
+    },
+  );
+
+  testWidgets(
+    "Merlin's note starts an unassigned card with whichever button is tapped",
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final boards = MemoryBoardStore();
+      final card = boards.load('preview').add('Fix login redirect');
+      final session = QuestSession(
+        chat: ChatController(role: _dev, isPreview: true),
+        roles: const [_dev, _legal],
+        locator: FakeLocator(),
+        starter: FakeStarter((_, _) => FakeProcess()).start,
+        boardStore: boards,
+        manager: const BoardManager(name: 'Merlin Merge', short: 'Merlin'),
+      );
+      await tester.pumpWidget(QuestTableApp(session: session));
+      await tester.pumpAndSettle();
+
+      // Codex is the active agent, but tapping Clyde's button still gives
+      // the card to Claude, not whoever happens to be picked.
+      await tester.tap(find.text('Start with Clyde'));
+      await tester.pumpAndSettle();
+      expect(card.agent, AgentTool.claude);
     },
   );
 

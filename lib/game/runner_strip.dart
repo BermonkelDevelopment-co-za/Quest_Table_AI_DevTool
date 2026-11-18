@@ -36,11 +36,13 @@ class _RunnerStripState extends State<RunnerStrip>
   Duration _last = Duration.zero;
   double _width = 0;
   bool _saved = false;
+  late bool _wasBusy = widget.session.isBusy;
 
   @override
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_onKey);
+    widget.session.addListener(_onSessionChange);
     _ticker = createTicker(_tick);
     if (!_inTest) _ticker.start();
   }
@@ -48,8 +50,19 @@ class _RunnerStripState extends State<RunnerStrip>
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    widget.session.removeListener(_onSessionChange);
     _ticker.dispose();
     super.dispose();
+  }
+
+  // The run just finished while the wizard was already down: close the
+  // strip instead of leaving it waiting for a click nobody will give it.
+  void _onSessionChange() {
+    final busy = widget.session.isBusy;
+    if (_wasBusy && !busy && game.over) {
+      widget.session.closeMiniGame(climber: false, score: game.score);
+    }
+    _wasBusy = busy;
   }
 
   bool _onKey(KeyEvent event) {

@@ -97,6 +97,7 @@ class _ClimberViewState extends State<ClimberView>
   Duration _last = Duration.zero;
   bool _started = false;
   bool _saved = false;
+  late bool _wasBusy = widget.session.isBusy;
 
   /// Where the mouse is over the play area, if it is.
   double? _pointerX;
@@ -104,14 +105,26 @@ class _ClimberViewState extends State<ClimberView>
   @override
   void initState() {
     super.initState();
+    widget.session.addListener(_onSessionChange);
     _ticker = createTicker(_tick);
     if (!_inTest) _ticker.start();
   }
 
   @override
   void dispose() {
+    widget.session.removeListener(_onSessionChange);
     _ticker.dispose();
     super.dispose();
+  }
+
+  // The run just finished while the wizard had already fallen: close the
+  // panel instead of leaving it waiting for a click nobody will give it.
+  void _onSessionChange() {
+    final busy = widget.session.isBusy;
+    if (_wasBusy && !busy && game.over) {
+      widget.session.closeMiniGame(climber: true, score: game.score);
+    }
+    _wasBusy = busy;
   }
 
   void _click() => setState(() {

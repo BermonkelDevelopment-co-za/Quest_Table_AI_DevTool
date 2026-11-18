@@ -81,6 +81,17 @@ void main() {
     );
   });
 
+  test('Risk Ranger: Claude only, writes its register under docs/risk/', () {
+    final risk = _load('risk.yaml');
+    expect(risk.name, 'Risk Ranger');
+    expect(risk.order, [AgentTool.claude]);
+    expect(risk.speaker(AgentTool.claude).name, 'Twinkle Toes');
+    final claude = risk.tuningFor(AgentTool.claude);
+    expect(claude.allowedTools, contains('Edit(docs/risk/**)'));
+    expect(claude.allowedTools, isNot(contains('Edit')));
+    expect(claude.allowedTools, isNot(contains('Write')));
+  });
+
   test("Codex's PATH leaves out the Store app shortcuts", () {
     const path =
         r'C:\Windows\system32;C:\Users\me\AppData\Local\Microsoft\WindowsApps;'
