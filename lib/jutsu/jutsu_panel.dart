@@ -25,10 +25,9 @@ class JutsuPanel extends StatelessWidget {
 
   static const _ink = Color(0xFF3B2716);
 
-  /// The upright pieces (assets/jutsu/scroll_*.png): rods 742 wide, the
-  /// parchment between them at 20%-81% of that width.
-  static const _rodTop = 190 / 742;
-  static const _rodBottom = 185 / 742;
+  /// The upright pieces (assets/jutsu/scroll_*.png): rods 887x215.
+  static const _rodTop = 215 / 887;
+  static const _rodBottom = 215 / 887;
   static const _width = 720.0;
 
   @override
