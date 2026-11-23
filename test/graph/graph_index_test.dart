@@ -43,6 +43,18 @@ void main() {
     expect(index.fileCount, 3);
   });
 
+  test('never indexes secret files (.env, keys, certificates)', () {
+    index.update(project.path);
+    write('.env', 'API_KEY=login');
+    write('.env.local', 'login');
+    write('android/key.properties', 'storePassword=login');
+    write('certs/server.pem', 'login');
+    expect(index.update(project.path).added, 0);
+    expect(index.fileCount, 3);
+    expect(GraphIndex.isSecretFile('lib/env.dart'), isFalse);
+    expect(GraphIndex.isSecretFile('.environment'), isFalse);
+  });
+
   test('finds content and file names, as prefixes, best first', () {
     index.update(project.path);
 

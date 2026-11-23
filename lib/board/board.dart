@@ -28,6 +28,8 @@ class TaskCard {
     this.questId,
     this.badge,
     List<String>? photos,
+    this.cloudId,
+    this.cloudPhotos = const [],
   }) : photos = photos ?? [];
 
   final String id;
@@ -46,6 +48,11 @@ class TaskCard {
 
   /// Full paths of attached photos (copies kept by the board).
   final List<String> photos;
+
+  /// The phone card it came from (Supabase row id and its photo paths),
+  /// until it's done and removed from the cloud.
+  String? cloudId;
+  List<String> cloudPhotos;
 
   static const queued = 'Queued';
 
@@ -68,6 +75,8 @@ class TaskCard {
     if (questId != null) 'questId': questId,
     if (badge != null) 'badge': badge,
     if (photos.isNotEmpty) 'photos': photos,
+    if (cloudId != null) 'cloudId': cloudId,
+    if (cloudPhotos.isNotEmpty) 'cloudPhotos': cloudPhotos,
   };
 
   static TaskCard? fromJson(Object? json) {
@@ -88,6 +97,12 @@ class TaskCard {
       badge: json['badge'] is String ? json['badge'] as String : null,
       photos: [
         if (json['photos'] case final List list)
+          for (final p in list)
+            if (p is String) p,
+      ],
+      cloudId: json['cloudId'] is String ? json['cloudId'] as String : null,
+      cloudPhotos: [
+        if (json['cloudPhotos'] case final List list)
           for (final p in list)
             if (p is String) p,
       ],

@@ -75,10 +75,6 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   - `demo_conversation.dart`: sample quest for the preview and tests
 - `lib/chatgpt/chatgpt_tab.dart`: the ChatGPT tab (WebView2). Loads only when first opened; login is kept in
   `%LOCALAPPDATA%\QuestTable\WebView2`. The app can't read or send its messages.
-- `lib/vscode/`: the VS Code tab (third tab). `vscode_server.dart` starts the installed VS Code's `code-tunnel.exe serve-web`
-  on 127.0.0.1, random port, random connection token, `--default-folder` = open project (restarts on project switch);
-  `vscode_tab.dart` shows it in WebView2 (environment shared with the ChatGPT tab via `ChatGptTab.ensureEnvironment`).
-  Starts only after Bernard clicks "Accept and start" (VS Code Server licence; saved as `vscodeAccepted`).
 - `lib/history/quest_store.dart`: saved projects and quests. `FileQuestStore` writes
   `%LOCALAPPDATA%\QuestTable\history\index.json` plus one `quests/<id>.jsonl` log per quest (role, prompts,
   notes, handovers, agent events); reopening a quest replays the log. `MemoryQuestStore` for tests/preview.

@@ -18,8 +18,6 @@ import '../terminal/terminal_panel.dart';
 import '../spellbook/spellbook.dart';
 import '../theme/app_theme.dart';
 import '../theme/galaxy_backdrop.dart';
-import '../lazyvim/lazyvim_tab.dart';
-import '../vscode/vscode_tab.dart';
 import 'chat_controller.dart';
 import 'chat_item.dart';
 import 'quest_session.dart';
@@ -60,12 +58,6 @@ class _ChatScreenState extends State<ChatScreen> {
 
   /// The ChatGPT tab is only built once opened, so it uses no data before.
   bool _chatGptOpened = false;
-
-  /// Same for VS Code: its server only starts once the tab is opened.
-  bool _vscodeOpened = false;
-
-  /// And LazyVim: Neovim only starts once its tab is opened.
-  bool _lazyVimOpened = false;
 
   bool _insightsOpen = false;
   bool _terminalOpen = false;
@@ -114,8 +106,6 @@ class _ChatScreenState extends State<ChatScreen> {
   void _selectTab(_Tab tab) => setState(() {
     _tab = tab;
     if (tab == _Tab.chatGpt) _chatGptOpened = true;
-    if (tab == _Tab.vscode) _vscodeOpened = true;
-    if (tab == _Tab.lazyVim) _lazyVimOpened = true;
   });
 
   Future<void> _pickProject() async {
@@ -193,12 +183,6 @@ class _ChatScreenState extends State<ChatScreen> {
                         ],
                       ),
                       _chatGptOpened ? const ChatGptTab() : const SizedBox(),
-                      _vscodeOpened
-                          ? VsCodeTab(session: _session)
-                          : const SizedBox(),
-                      _lazyVimOpened
-                          ? LazyVimTab(session: _session)
-                          : const SizedBox(),
                     ],
                   ),
                 ),
@@ -536,7 +520,7 @@ class _WorkingLine extends StatelessWidget {
   }
 }
 
-enum _Tab { quests, chatGpt, vscode, lazyVim }
+enum _Tab { quests, chatGpt }
 
 class _Header extends StatelessWidget {
   const _Header({
@@ -585,16 +569,11 @@ class _Header extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Row(
                 children: [
-                  IconButton(
+                  _ArtButton(
+                    'projects',
                     tooltip: sidebarOpen ? 'Hide quests' : 'Show quests',
-                    isSelected: sidebarOpen,
+                    open: sidebarOpen,
                     onPressed: tab == _Tab.quests ? onToggleSidebar : null,
-                    icon: const Icon(Icons.menu, size: 20),
-                    selectedIcon: Icon(
-                      Icons.menu_open,
-                      size: 20,
-                      color: quest.accent,
-                    ),
                   ),
                   const SizedBox(width: 4),
                   InkWell(
@@ -666,23 +645,21 @@ class _Header extends StatelessWidget {
             segments: const [
               ButtonSegment(
                 value: _Tab.quests,
-                icon: Icon(Icons.shield_outlined, size: 16),
+                icon: Image(
+                  image: AssetImage('assets/topbar/quests.png'),
+                  width: 26,
+                  height: 26,
+                ),
                 label: Text('Quests'),
               ),
               ButtonSegment(
                 value: _Tab.chatGpt,
-                icon: Icon(Icons.chat_bubble_outline, size: 16),
+                icon: Image(
+                  image: AssetImage('assets/topbar/chatgpt.png'),
+                  width: 26,
+                  height: 26,
+                ),
                 label: Text('ChatGPT'),
-              ),
-              ButtonSegment(
-                value: _Tab.vscode,
-                icon: Icon(Icons.code, size: 16),
-                label: Text('VS Code'),
-              ),
-              ButtonSegment(
-                value: _Tab.lazyVim,
-                icon: Icon(Icons.edit_note, size: 16),
-                label: Text('LazyVim'),
               ),
             ],
             selected: {tab},
@@ -704,29 +681,19 @@ class _Header extends StatelessWidget {
                     session: session,
                     enabled: tab == _Tab.quests,
                   ),
-                  IconButton(
+                  _ArtButton(
+                    'terminal',
                     tooltip: terminalOpen
                         ? 'Hide terminal (Ctrl+`)'
                         : 'Show terminal (Ctrl+`)',
-                    isSelected: terminalOpen,
+                    open: terminalOpen,
                     onPressed: tab == _Tab.quests ? onToggleTerminal : null,
-                    icon: const Icon(Icons.terminal, size: 20),
-                    selectedIcon: Icon(
-                      Icons.terminal,
-                      size: 20,
-                      color: quest.accent,
-                    ),
                   ),
-                  IconButton(
+                  _ArtButton(
+                    'insights',
                     tooltip: insightsOpen ? 'Hide insights' : 'Show insights',
-                    isSelected: insightsOpen,
+                    open: insightsOpen,
                     onPressed: tab == _Tab.quests ? onToggleInsights : null,
-                    icon: const Icon(Icons.view_sidebar_outlined, size: 20),
-                    selectedIcon: Icon(
-                      Icons.view_sidebar,
-                      size: 20,
-                      color: quest.accent,
-                    ),
                   ),
                 ],
               ),
@@ -813,13 +780,76 @@ class _ThemeButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return IconButton(
+    return _ArtButton(
+      dark ? 'light' : 'dark',
       tooltip: dark ? 'Light mode' : 'Dark mode',
+      size: 32,
       onPressed: () =>
           session.setThemeMode(dark ? ThemeMode.light : ThemeMode.dark),
-      icon: Icon(
-        dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-        size: 20,
+    );
+  }
+}
+
+/// A header button drawn with the top-bar art (assets/topbar/): `<name>.png`,
+/// `<name>_hover.png` on hover and, when [open] is set, `<name>_open.png`.
+class _ArtButton extends StatefulWidget {
+  const _ArtButton(
+    this.name, {
+    required this.tooltip,
+    required this.onPressed,
+    this.open,
+    this.size = 28,
+  });
+
+  /// The square icons look bigger than the round theme one at the same size.
+  final double size;
+  final String name;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  /// Null when the art has no open state.
+  final bool? open;
+
+  @override
+  State<_ArtButton> createState() => _ArtButtonState();
+}
+
+class _ArtButtonState extends State<_ArtButton> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final state = widget.open == true
+        ? '_open'
+        : _hover && enabled
+        ? '_hover'
+        : '';
+    return Tooltip(
+      message: widget.tooltip,
+      child: Semantics(
+        button: true,
+        label: widget.tooltip,
+        child: MouseRegion(
+          cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: GestureDetector(
+            onTap: widget.onPressed,
+            child: Opacity(
+              opacity: enabled ? 1 : 0.4,
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Image.asset(
+                  'assets/topbar/${widget.name}$state.png',
+                  width: widget.size,
+                  height: widget.size,
+                  gaplessPlayback: true,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

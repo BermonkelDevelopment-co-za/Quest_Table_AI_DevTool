@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -47,6 +48,9 @@ class _ComposerState extends State<Composer> {
   /// Images pasted into the bar (Ctrl+V on a copied image file), shown as
   /// thumbnails above the text and attached to the next message.
   final _images = <String>[];
+
+  /// Files are being dragged over the bar.
+  bool _dragging = false;
 
   static const _imageExtensions = {
     '.png',
@@ -169,14 +173,22 @@ class _ComposerState extends State<Composer> {
     spell.cast(context, _session);
   }
 
-  /// Adds project files to the prompt as `@path`, for the agent to read.
+  /// Adds files to the prompt: images as thumbnails, other files as
+  /// `@path` for the agent to read.
   Future<void> _attach() async {
+    final files = await openFiles(initialDirectory: _session.projectDir);
+    _addFiles([for (final file in files) file.path]);
+  }
+
+  /// From the + button or dropped on the bar.
+  void _addFiles(List<String> paths) {
+    final images = paths.where(_isImagePath).toList();
+    if (images.isNotEmpty) setState(() => _images.addAll(images));
     final dir = _session.projectDir;
-    final files = await openFiles(initialDirectory: dir);
-    if (files.isEmpty) return;
+    final others = paths.where((p) => !_isImagePath(p));
+    if (others.isEmpty) return;
     final mentions = [
-      for (final file in files)
-        '@${displayOutputPath(file.path, projectDir: dir)}',
+      for (final path in others) '@${displayOutputPath(path, projectDir: dir)}',
     ].join(' ');
     final text = _controller.text;
     final selection = _controller.selection;
@@ -256,6 +268,28 @@ class _ComposerState extends State<Composer> {
     Speaker speaker,
     bool manager,
   ) {
+    final canDrop = widget.enabled && !_running && !manager;
+    return DropTarget(
+      enable: canDrop,
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: (details) {
+        setState(() => _dragging = false);
+        _addFiles([for (final file in details.files) file.path]);
+        _focusNode.requestFocus();
+      },
+      child: _barBox(context, quest, role, agent, speaker, manager),
+    );
+  }
+
+  Widget _barBox(
+    BuildContext context,
+    QuestColors quest,
+    RoleConfig role,
+    AgentTool agent,
+    Speaker speaker,
+    bool manager,
+  ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
       decoration: BoxDecoration(
@@ -265,7 +299,10 @@ class _ComposerState extends State<Composer> {
         borderRadius: _session.climberOn
             ? const BorderRadius.vertical(bottom: Radius.circular(22))
             : BorderRadius.circular(22),
-        border: Border.all(color: quest.accent.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: quest.accent.withValues(alpha: _dragging ? 1 : 0.45),
+          width: _dragging ? 2 : 1,
+        ),
         boxShadow: [
           BoxShadow(
             color: quest.accent.withValues(alpha: 0.12),
@@ -318,6 +355,7 @@ class _ComposerState extends State<Composer> {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _staffMenu(role, agent),
+                      if (manager) _backToStaffButton(role, speaker),
                       if (!manager) _accessMenu(),
                     ],
                   ),
@@ -464,6 +502,18 @@ class _ComposerState extends State<Composer> {
             : label(role, agent),
         showArrow: staffCount > 1,
       ),
+    );
+  }
+
+  /// Next to the staff chip while Merlin or Bertha is picked: one tap back
+  /// to the last agent staff (whoever `role`/`agent` still point to, since
+  /// picking Merlin or Bertha never changes them).
+  Widget _backToStaffButton(RoleConfig role, Speaker speaker) {
+    return _ChipButton(
+      tooltip: 'Back to ${speaker.name} · ${role.name}',
+      leading: SpeakerAvatar(speaker, size: 20),
+      label: speaker.name,
+      onPressed: _session.closeOffice,
     );
   }
 

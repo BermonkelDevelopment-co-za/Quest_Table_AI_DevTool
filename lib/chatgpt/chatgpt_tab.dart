@@ -17,8 +17,7 @@ class ChatGptTab extends StatefulWidget {
 
   static bool _environmentReady = false;
 
-  /// WebView2's environment can only be set up once per app run; the
-  /// ChatGPT and VS Code tabs share it (and its saved logins).
+  /// WebView2's environment can only be set up once per app run.
   static Future<void> ensureEnvironment() async {
     if (_environmentReady) return;
     try {

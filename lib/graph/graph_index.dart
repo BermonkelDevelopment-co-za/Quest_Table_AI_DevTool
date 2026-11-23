@@ -104,6 +104,32 @@ class GraphIndex {
     'sqlite', 'db', 'lock',
   };
 
+  /// Files that usually hold secrets; never indexed, since agents read the
+  /// index over MCP. `.env`, `.env.local` etc. are matched by name.
+  static bool isSecretFile(String name) {
+    final lower = name.toLowerCase();
+    if (lower == '.env' || lower.startsWith('.env.')) return true;
+    if (const {
+      'key.properties',
+      'credentials.json',
+      '.npmrc',
+      '.netrc',
+      '.pgpass',
+    }.contains(lower)) {
+      return true;
+    }
+    final dot = lower.lastIndexOf('.');
+    return dot > 0 &&
+        const {
+          'pem',
+          'key',
+          'p12',
+          'pfx',
+          'jks',
+          'keystore',
+        }.contains(lower.substring(dot + 1));
+  }
+
   static const maxFileBytes = 512 * 1024;
 
   /// Brings the index up to date with [root]: reads new and changed files
@@ -300,7 +326,9 @@ class GraphIndex {
       } else if (entry is File) {
         final dot = name.lastIndexOf('.');
         final ext = dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
-        if (!ignoredExtensions.contains(ext)) yield entry;
+        if (!ignoredExtensions.contains(ext) && !isSecretFile(name)) {
+          yield entry;
+        }
       }
     }
   }

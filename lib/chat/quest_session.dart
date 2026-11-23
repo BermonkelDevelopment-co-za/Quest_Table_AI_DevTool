@@ -75,7 +75,7 @@ class QuestSession extends ChangeNotifier {
        _locator = locator ?? ToolLocator() {
     // The preview has no project folder, so it gets one sample board.
     if (chat.isPreview) {
-      _board = _boardStore?.load('preview')?..addListener(notifyListeners);
+      _board = _boardStore?.load('preview')?..addListener(_boardChanged);
     }
     _restoreSettings();
   }
@@ -85,15 +85,6 @@ class QuestSession extends ChangeNotifier {
 
   /// Best Stimulation I score, saved with the settings.
   int gameBest = 0;
-
-  /// Bernard accepted the VS Code Server licence (the VS Code tab asks once).
-  bool vscodeAccepted = false;
-
-  void setVscodeAccepted(bool on) {
-    vscodeAccepted = on;
-    _saveSettings();
-    notifyListeners();
-  }
 
   /// The jutsu scroll (plugins) is open above the prompt bar.
   bool jutsuOpen = false;
@@ -218,7 +209,6 @@ class QuestSession extends ChangeNotifier {
         ThemeMode.system;
     if (saved['gameBest'] case final int best) gameBest = best;
     if (saved['climberBest'] case final int best) climberBest = best;
-    vscodeAccepted = saved['vscodeAccepted'] == true;
   }
 
   void _saveSettings() => settingsStore?.save({
@@ -236,7 +226,6 @@ class QuestSession extends ChangeNotifier {
     'theme': themeMode.name,
     'gameBest': gameBest,
     'climberBest': climberBest,
-    'vscodeAccepted': vscodeAccepted,
   });
 
   final ChatController chat;
@@ -289,6 +278,17 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Leaves Merlin's board or Bertha's staff files for the staff chip's
+  /// last agent. `role`/`chat.activeAgent` never change while one of them
+  /// is picked, so there's nothing to restore beyond the flags; works even
+  /// mid-run, like picking Merlin or Bertha does.
+  void closeOffice() {
+    if (!officeSelected) return;
+    managerSelected = false;
+    hrSelected = false;
+    notifyListeners();
+  }
+
   /// Adds a card to To do from the prompt bar: the first line is the title.
   /// The shared cards in Supabase (the phone inbox); null when the app has
   /// no cloud config (tests, preview).
@@ -319,7 +319,40 @@ class QuestSession extends ChangeNotifier {
       }
     }
     await cloud.claim(card, project: project, column: column.name);
+    local
+      ..cloudId = card.id
+      ..cloudPhotos = card.photos;
+    board.changed();
     return true;
+  }
+
+  /// Cards done here are removed from Supabase, so the portal stops showing
+  /// them. Failed deletes (offline) are tried again on the next board change.
+  void _removeDoneFromCloud() {
+    final board = _board;
+    final cloud = this.cloud;
+    if (board == null || cloud == null || !cloud.signedIn) return;
+    for (final card in board.inColumn(BoardColumn.done)) {
+      final id = card.cloudId;
+      if (id == null || !_deleting.add(id)) continue;
+      cloud
+          .delete(
+            CloudCard(id: id, title: card.title, photos: card.cloudPhotos),
+          )
+          .then((_) {
+            card.cloudId = null;
+            card.cloudPhotos = const [];
+            board.changed();
+          }, onError: (_) {})
+          .whenComplete(() => _deleting.remove(id));
+    }
+  }
+
+  final _deleting = <String>{};
+
+  void _boardChanged() {
+    _removeDoneFromCloud();
+    notifyListeners();
   }
 
   void addCard(String text, {BoardColumn column = BoardColumn.todo}) {
@@ -806,8 +839,9 @@ class QuestSession extends ChangeNotifier {
       }
     }
     if (_projectDir == null || !samePath(_projectDir!, dir)) {
-      _board?.removeListener(notifyListeners);
-      _board = _boardStore?.load(dir)?..addListener(notifyListeners);
+      _board?.removeListener(_boardChanged);
+      _board = _boardStore?.load(dir)?..addListener(_boardChanged);
+      _removeDoneFromCloud();
     }
     _projectDir = dir;
     if (!samePath(dir, _branchDir ?? '')) _branch = null;

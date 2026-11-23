@@ -54,7 +54,12 @@ class FakeCloud extends Cloud {
   }) async => claimed[card.id] = (project, column);
 
   @override
-  Future<void> delete(CloudCard card) async => cards.remove(card);
+  Future<void> delete(CloudCard card) async {
+    deleted.add((card.id, card.photos));
+    cards.removeWhere((c) => c.id == card.id);
+  }
+
+  final deleted = <(String, List<String>)>[];
 
   @override
   Future<Uint8List> downloadPhoto(String path) async =>
@@ -98,6 +103,29 @@ void main() {
     expect(card.photos, hasLength(1));
     expect(cloud.claimed['c1'], ('merlin_merge_portal', 'ideas'));
     expect(await cloud.inbox(), isEmpty);
+  });
+
+  test('a phone card done here is removed from the cloud', () async {
+    final cloud = FakeCloud([
+      const CloudCard(id: 'c1', title: 'Ship it', photos: ['u1/c1/a.png']),
+    ]);
+    await cloud.verifyCode('me@example.com', '123456');
+    final session = _session(cloud);
+    await session.takeFromInbox(cloud.cards.first);
+    final card = session.board!.cards.single;
+    expect(cloud.deleted, isEmpty);
+
+    session.board!.move(card, BoardColumn.done);
+    await Future<void>.delayed(Duration.zero);
+    expect(cloud.deleted.single.$1, 'c1');
+    expect(cloud.deleted.single.$2, ['u1/c1/a.png']);
+    expect(cloud.cards, isEmpty);
+    expect(card.cloudId, isNull);
+    // Saved with the card, so it survives a restart until it's deleted.
+    expect(
+      TaskCard.fromJson({'id': '1', 'title': 't', 'cloudId': 'x'})?.cloudId,
+      'x',
+    );
   });
 
   testWidgets('sign in with the code, then take a card', (tester) async {

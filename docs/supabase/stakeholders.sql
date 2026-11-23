@@ -61,8 +61,10 @@ create policy "stakeholder: add ideas" on public.board_cards
 
 create policy "stakeholder: change own" on public.board_cards
   for update to authenticated
+  -- project = 'inbox' on both sides: once the owner takes an idea onto a board
+  -- it's theirs, and a stakeholder can't edit it or pull it back to the inbox.
   using (created_by = auth.uid() and "column" = 'ideas'
-         and public.is_stakeholder_of(user_id))
+         and project = 'inbox' and public.is_stakeholder_of(user_id))
   with check (created_by = auth.uid() and "column" = 'ideas'
               and project = 'inbox' and public.is_stakeholder_of(user_id));
 

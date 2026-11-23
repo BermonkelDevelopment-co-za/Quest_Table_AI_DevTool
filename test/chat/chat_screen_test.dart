@@ -245,6 +245,8 @@ void main() {
     await tester.tap(find.byTooltip('Send (Enter)'));
     await tester.pump(const Duration(milliseconds: 50));
     expect(session.isBusy, isTrue);
+    // No back button until Merlin or Bertha is actually picked.
+    expect(find.byTooltip('Back to Codex · Developer'), findsNothing);
 
     // The selector itself opens while an agent is busy. A locked entry's
     // spinner animates forever, so a plain pump replaces pumpAndSettle
@@ -293,6 +295,15 @@ void main() {
     expect(session.hrSelected, isTrue);
     expect(session.managerSelected, isFalse);
     expect(session.isBusy, isTrue); // the run itself was untouched
+
+    // A button next to the staff chip jumps back to the busy agent's
+    // entry (Codex, the default for a fresh Developer role), even mid-run.
+    expect(find.byTooltip('Back to Codex · Developer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to Codex · Developer'));
+    await tester.pump();
+    expect(session.hrSelected, isFalse);
+    expect(session.managerSelected, isFalse);
+    expect(session.isBusy, isTrue);
   });
 
   testWidgets('the ChatGPT tab opens next to the quests and back', (

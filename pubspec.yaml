@@ -42,6 +42,7 @@ dependencies:
   flutter_pty: ^0.4.2
   sqlite3: ^3.5.2
   supabase_flutter: ^2.18.3
+  desktop_drop: ^0.8.4
 
 dev_dependencies:
   flutter_test:
@@ -72,14 +73,12 @@ flutter:
     - config/board.yaml
     - config/hr.yaml
     - config/cloud.yaml
-    - config/lazyvim/
-    - config/lazyvim/lua/config/
-    - config/lazyvim/lua/plugins/
     - assets/avatars/
     - assets/wizard/
     - assets/spellbook/
     - assets/jutsu/
     - assets/icons/
+    - assets/topbar/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
