@@ -8,6 +8,7 @@ import '../agents/agent_event.dart';
 import '../agents/agent_event_json.dart';
 import '../agents/agent_run.dart';
 import '../agents/agent_settings.dart';
+import '../agents/claude_mods.dart';
 import '../agents/claude/claude_usage_report.dart';
 import '../agents/codex/codex_usage.dart';
 import '../agents/ponytail.dart';
@@ -41,6 +42,7 @@ class QuestSession extends ChangeNotifier {
     GitRunner? gitRunner,
     this.graphFactory,
     PonytailInstall Function()? ponytailDetector,
+    ClaudeModsFiles? modsFiles,
     this.store,
     List<ModelOption>? codexModels,
     CodexUsageReader? codexUsageReader,
@@ -66,6 +68,9 @@ class QuestSession extends ChangeNotifier {
        _readBranch = branchReader ?? _gitBranch,
        _git = gitRunner ?? runGit,
        _detectPonytail = ponytailDetector ?? PonytailInstall.detect,
+       // Tests with fake agents never touch the real ~/.claude.
+       _modsFiles =
+           modsFiles ?? (starter == null ? ClaudeModsFiles.home() : null),
        _openFile = fileOpener ?? _openWithWindows,
        _codexUsageReader =
            codexUsageReader ??
@@ -615,6 +620,26 @@ class QuestSession extends ChangeNotifier {
   void refreshPonytail() {
     if (chat.isPreview) return;
     _ponytail = _detectPonytail();
+    _mods = _modsFiles?.read() ?? const ClaudeMods();
+    notifyListeners();
+  }
+
+  final ClaudeModsFiles? _modsFiles;
+  ClaudeMods _mods = const ClaudeMods();
+
+  /// The token-saving mods enabled in Claude Code (refreshed with Ponytail).
+  ClaudeMods get mods => _mods;
+
+  /// Switches a mod on or off for every Claude run (and the desktop app).
+  void setModOn(String mod, bool on) {
+    final files = _modsFiles;
+    if (files == null) return;
+    try {
+      files.setOn(mod, on);
+    } on FileSystemException {
+      return; // left as it was; the switch shows the file's real state
+    }
+    _mods = files.read();
     notifyListeners();
   }
 

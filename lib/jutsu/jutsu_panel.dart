@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../agents/agent_settings.dart';
+import '../agents/claude_mods.dart';
 import '../chat/chat_item.dart';
 import '../chat/quest_session.dart';
 import '../chat/widgets/composer.dart' show PonytailLogo;
@@ -213,6 +214,39 @@ class JutsuPanel extends StatelessWidget {
                         value: session.questGraphFor(tool),
                         onChanged: (on) => session.setQuestGraph(tool, on),
                       ),
+                    ),
+                  ),
+                const SizedBox(height: 10),
+                _heading(
+                  const Icon(Icons.savings_outlined, size: 20, color: _ink),
+                  'Token-saving mods',
+                  'Claude only; on/off for every Claude chat',
+                ),
+                if (session.mods.installed.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28, top: 2),
+                    child: Text(
+                      'not installed: claude plugin marketplace add '
+                      '<folder>\\${ClaudeMods.marketplace}',
+                      style: monoStyle(context, size: 11).copyWith(color: _ink),
+                    ),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(left: 28, top: 2),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final mod in session.mods.installed)
+                          FilterChip(
+                            label: Text(mod),
+                            visualDensity: VisualDensity.compact,
+                            labelStyle: const TextStyle(fontSize: 12),
+                            selected: session.mods.isOn(mod),
+                            onSelected: (on) => session.setModOn(mod, on),
+                          ),
+                      ],
                     ),
                   ),
               ],
