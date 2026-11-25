@@ -31,6 +31,13 @@ class JutsuPanel extends StatelessWidget {
   static const _rodBottom = 215 / 887;
   static const _width = 720.0;
 
+  /// The page: the old parchment art's average colour, and where its edges
+  /// sit across the 887 px wide rods (x 171..736).
+  static const _page = Color(0xFFF7C479);
+  static const _outline = Color(0xFF1C130C);
+  static const _pageLeft = 171 / 887;
+  static const _pageRight = 1 - 736 / 887;
+
   @override
   Widget build(BuildContext context) {
     if (!open) return const SizedBox(width: double.infinity);
@@ -73,22 +80,21 @@ class JutsuPanel extends StatelessWidget {
                             ),
                           ),
                         ),
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: Image.asset(
-                                'assets/jutsu/scroll_parchment.png',
-                                fit: BoxFit.fill,
-                              ),
+                        // A plain page between the rods, its colour and
+                        // outline matched to the rod art's parchment edge.
+                        child: Container(
+                          margin: EdgeInsets.only(
+                            left: width * _pageLeft,
+                            right: width * _pageRight,
+                          ),
+                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                          decoration: const BoxDecoration(
+                            color: _page,
+                            border: Border.symmetric(
+                              vertical: BorderSide(color: _outline, width: 3),
                             ),
-                            Positioned.fill(
-                              left: width * 0.24,
-                              right: width * 0.23,
-                              top: 6,
-                              bottom: 6,
-                              child: _content(context),
-                            ),
-                          ],
+                          ),
+                          child: _content(context),
                         ),
                       ),
                       _piece('scroll_rod_bottom', bottom),
