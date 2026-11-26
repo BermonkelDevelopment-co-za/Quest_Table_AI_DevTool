@@ -11,25 +11,16 @@ import '../theme/app_theme.dart';
 /// Jutsu: the plugins Codey and Clyde use (Ponytail, Quest Graph), on an
 /// open scroll above the prompt bar. Fades in from the scroll button.
 class JutsuPanel extends StatelessWidget {
-  const JutsuPanel({
-    required this.session,
-    required this.open,
-    this.maxHeight = 480,
-    super.key,
-  });
+  const JutsuPanel({required this.session, required this.open, super.key});
 
   final QuestSession session;
   final bool open;
 
-  /// How tall the unrolled scroll may get, so the chat keeps some room.
-  final double maxHeight;
-
   static const _ink = Color(0xFF3B2716);
 
   /// The upright pieces (assets/jutsu/scroll_*.png): rods 887x215.
-  static const _rodTop = 215 / 887;
-  static const _rodBottom = 215 / 887;
-  static const _width = 720.0;
+  static const _rodAspect = 215 / 887;
+  static const _width = 640.0;
 
   /// The page: the old parchment art's average colour, and where its edges
   /// sit across the 887 px wide rods (x 171..736).
@@ -44,62 +35,50 @@ class JutsuPanel extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.clamp(0.0, _width);
-        // Squashed to a slimmer height: at full width the art's rods would be
-        // ~180 px each and crowd out the list.
-        final top = (width * _rodTop).clamp(0.0, 64.0);
-        final bottom = (width * _rodBottom).clamp(0.0, 62.0);
-        final parchment = (maxHeight - top - bottom).clamp(120.0, 420.0);
-        // The bottom rod rests on the prompt bar's top edge.
-        return Transform.translate(
-          offset: Offset(0, bottom * 0.45),
-          child: Center(
-            child: SizedBox(
-              width: width,
-              child: Theme(
-                // Parchment is light in both themes: dark ink on it.
-                data: buildQuestTheme(Brightness.light),
-                child: DefaultTextStyle.merge(
-                  style: const TextStyle(color: _ink),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _piece('scroll_rod_top', top),
-                      // Unrolls upwards: the parchment grows from nothing.
-                      TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: parchment),
-                        duration: const Duration(milliseconds: 380),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, height, child) => SizedBox(
-                          height: height,
-                          child: ClipRect(
-                            child: OverflowBox(
-                              alignment: Alignment.bottomCenter,
-                              minHeight: parchment,
-                              maxHeight: parchment,
-                              child: child,
-                            ),
-                          ),
-                        ),
-                        // A plain page between the rods, its colour and
-                        // outline matched to the rod art's parchment edge.
-                        child: Container(
-                          margin: EdgeInsets.only(
-                            left: width * _pageLeft,
-                            right: width * _pageRight,
-                          ),
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                          decoration: const BoxDecoration(
-                            color: _page,
-                            border: Border.symmetric(
-                              vertical: BorderSide(color: _outline, width: 3),
-                            ),
-                          ),
-                          child: _content(context),
+        // The rods keep the art's proportions; the page between them is as
+        // tall as the jutsu list, and the chat's scroll carries all of it.
+        final rod = width * _rodAspect;
+        return Center(
+          child: SizedBox(
+            width: width,
+            child: Theme(
+              // Parchment is light in both themes: dark ink on it.
+              data: buildQuestTheme(Brightness.light),
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(color: _ink),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _piece('scroll_rod_top', rod),
+                    // Unrolls upwards: the page grows from nothing.
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: const Duration(milliseconds: 380),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, t, child) => ClipRect(
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          heightFactor: t,
+                          child: child,
                         ),
                       ),
-                      _piece('scroll_rod_bottom', bottom),
-                    ],
-                  ),
+                      child: Container(
+                        margin: EdgeInsets.only(
+                          left: width * _pageLeft,
+                          right: width * _pageRight,
+                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                        decoration: const BoxDecoration(
+                          color: _page,
+                          border: Border.symmetric(
+                            vertical: BorderSide(color: _outline, width: 3),
+                          ),
+                        ),
+                        child: _content(context),
+                      ),
+                    ),
+                    _piece('scroll_rod_bottom', rod),
+                  ],
                 ),
               ),
             ),
@@ -150,114 +129,106 @@ class JutsuPanel extends StatelessWidget {
             ),
           ],
         ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _heading(
-                  const PonytailLogo(size: 20),
-                  'Ponytail',
-                  'Push each agent toward less, simpler code',
-                ),
-                for (final tool in tools)
-                  _agentRow(
-                    tool,
-                    name(tool),
-                    session.ponytail.forTool(tool)
-                        ? SegmentedButton<PonytailLevel>(
-                            showSelectedIcon: false,
-                            style: SegmentedButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              textStyle: const TextStyle(fontSize: 12),
-                            ),
-                            segments: [
-                              for (final level in PonytailLevel.values)
-                                ButtonSegment(
-                                  value: level,
-                                  label: Text(level.label),
-                                  tooltip: level.description,
-                                ),
-                            ],
-                            selected: {session.settingsFor(tool).ponytail},
-                            onSelectionChanged: (s) =>
-                                session.setPonytail(tool, s.single),
-                          )
-                        : Text(
-                            'not installed: '
-                            '${tool == AgentTool.claude ? 'claude plugin install' : 'codex plugin add'}'
-                            ' ponytail@ponytail',
-                            style: monoStyle(
-                              context,
-                              size: 11,
-                            ).copyWith(color: _ink),
-                          ),
-                  ),
-                const SizedBox(height: 10),
-                _heading(
-                  const Icon(
-                    Icons.account_tree_outlined,
-                    size: 20,
-                    color: _ink,
-                  ),
-                  'Quest Graph',
-                  'A map of the project the agents search first',
-                  action: session.graph == null
-                      ? null
-                      : TextButton.icon(
-                          onPressed: () => session.setGraphOpen(true),
-                          icon: const Icon(Icons.map_outlined, size: 16),
-                          label: const Text('View graph'),
-                        ),
-                ),
-                for (final tool in tools)
-                  _agentRow(
-                    tool,
-                    name(tool),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Switch(
-                        value: session.questGraphFor(tool),
-                        onChanged: (on) => session.setQuestGraph(tool, on),
-                      ),
-                    ),
-                  ),
-                const SizedBox(height: 10),
-                _heading(
-                  const Icon(Icons.savings_outlined, size: 20, color: _ink),
-                  'Token-saving mods',
-                  'Claude only; on/off for every Claude chat',
-                ),
-                if (session.mods.installed.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 28, top: 2),
-                    child: Text(
-                      'not installed: claude plugin marketplace add '
-                      '<folder>\\${ClaudeMods.marketplace}',
-                      style: monoStyle(context, size: 11).copyWith(color: _ink),
-                    ),
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(left: 28, top: 2),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final mod in session.mods.installed)
-                          FilterChip(
-                            label: Text(mod),
-                            visualDensity: VisualDensity.compact,
-                            labelStyle: const TextStyle(fontSize: 12),
-                            selected: session.mods.isOn(mod),
-                            onSelected: (on) => session.setModOn(mod, on),
-                          ),
-                      ],
-                    ),
-                  ),
-              ],
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _heading(
+              const PonytailLogo(size: 20),
+              'Ponytail',
+              'Push each agent toward less, simpler code',
             ),
-          ),
+            for (final tool in tools)
+              _agentRow(
+                tool,
+                name(tool),
+                session.ponytail.forTool(tool)
+                    ? SegmentedButton<PonytailLevel>(
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          textStyle: const TextStyle(fontSize: 12),
+                        ),
+                        segments: [
+                          for (final level in PonytailLevel.values)
+                            ButtonSegment(
+                              value: level,
+                              label: Text(level.label),
+                              tooltip: level.description,
+                            ),
+                        ],
+                        selected: {session.settingsFor(tool).ponytail},
+                        onSelectionChanged: (s) =>
+                            session.setPonytail(tool, s.single),
+                      )
+                    : Text(
+                        'not installed: '
+                        '${tool == AgentTool.claude ? 'claude plugin install' : 'codex plugin add'}'
+                        ' ponytail@ponytail',
+                        style: monoStyle(
+                          context,
+                          size: 11,
+                        ).copyWith(color: _ink),
+                      ),
+              ),
+            const SizedBox(height: 10),
+            _heading(
+              const Icon(Icons.account_tree_outlined, size: 20, color: _ink),
+              'Quest Graph',
+              'A map of the project the agents search first',
+              action: session.graph == null
+                  ? null
+                  : TextButton.icon(
+                      onPressed: () => session.setGraphOpen(true),
+                      icon: const Icon(Icons.map_outlined, size: 16),
+                      label: const Text('View graph'),
+                    ),
+            ),
+            for (final tool in tools)
+              _agentRow(
+                tool,
+                name(tool),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Switch(
+                    value: session.questGraphFor(tool),
+                    onChanged: (on) => session.setQuestGraph(tool, on),
+                  ),
+                ),
+              ),
+            const SizedBox(height: 10),
+            _heading(
+              const Icon(Icons.savings_outlined, size: 20, color: _ink),
+              'Token-saving mods',
+              'Claude only; on/off for every Claude chat',
+            ),
+            if (session.mods.installed.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(left: 28, top: 2),
+                child: Text(
+                  'not installed: claude plugin marketplace add '
+                  '<folder>\\${ClaudeMods.marketplace}',
+                  style: monoStyle(context, size: 11).copyWith(color: _ink),
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(left: 28, top: 2),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final mod in session.mods.installed)
+                      FilterChip(
+                        label: Text(mod),
+                        visualDensity: VisualDensity.compact,
+                        labelStyle: const TextStyle(fontSize: 12),
+                        selected: session.mods.isOn(mod),
+                        onSelected: (on) => session.setModOn(mod, on),
+                      ),
+                  ],
+                ),
+              ),
+          ],
         ),
       ],
     );

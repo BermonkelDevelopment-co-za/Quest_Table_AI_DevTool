@@ -111,8 +111,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   best score saved as `gameBest` in settings.json). Playable while agents work (`Spell.whileBusy`).
 - `lib/jutsu/jutsu_panel.dart`: Jutsu = the agents' plugins (Ponytail level per agent, Quest Graph on/off per agent +
   View graph, token-saving mods on/off for Claude via `lib/agents/claude_mods.dart`, which reads `enabledPlugins` `*@token-saving-mods`
-  in `~/.claude/settings.json` and writes `~/.claude/mods/switches.json`), on an upright scroll (`assets/jutsu/scroll_rod_top|rod_bottom.png` with a plain page between them) that unrolls upwards,
-  resting on the prompt bar; opened by the closed-scroll button left of the model chip. `lib/graph/quest_graph_panel.dart`:
+  in `~/.claude/settings.json` and writes `~/.claude/mods/switches.json`), on an upright scroll (`assets/jutsu/scroll_rod_top|rod_bottom.png` with a plain page between them, rods at their real proportions, page as tall as the list) that unrolls upwards
+  as the bottom item of the chat list (so the chat scroll carries it); opened by the closed-scroll button left of the model chip. `lib/graph/quest_graph_panel.dart`:
   the import-graph map flush on the prompt bar (bar width, square corners), from the jutsu, Insights or `/jutsuQuestGraph`.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`

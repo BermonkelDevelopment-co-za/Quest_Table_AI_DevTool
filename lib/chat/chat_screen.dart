@@ -207,12 +207,19 @@ class _ChatScreenState extends State<ChatScreen> {
             // Otherwise the chat, reversed so it opens at the newest message
             // and stays there as new messages arrive.
             child: _windowCentered(
-              _showStartCard
+              _showStartCard && !_session.jutsuOpen
                   ? StartCard(session: _session, onChooseFolder: _pickProject)
                   : ListView(
                       reverse: true,
-                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      padding: EdgeInsets.only(
+                        top: 24,
+                        bottom: _session.jutsuOpen ? 0 : 24,
+                      ),
                       children: [
+                        // The jutsu scroll sits at the bottom of the chat, on
+                        // the bar, and scrolls up with it when it's tall.
+                        if (_session.jutsuOpen)
+                          _centered(JutsuPanel(session: _session, open: true)),
                         for (final entry in _entries(context).reversed)
                           _centered(
                             Padding(
@@ -252,11 +259,6 @@ class _ChatScreenState extends State<ChatScreen> {
             _centered(
               Column(
                 children: [
-                  JutsuPanel(
-                    session: _session,
-                    open: _session.jutsuOpen,
-                    maxHeight: constraints.maxHeight - 260,
-                  ),
                   QuestGraphPanel(
                     session: _session,
                     open: _session.graphOpen,
