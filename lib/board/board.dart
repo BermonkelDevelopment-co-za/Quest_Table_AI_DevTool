@@ -11,10 +11,16 @@ enum BoardColumn {
   ideas('Ideas'),
   todo('To do'),
   inProgress('In progress'),
-  done('Done');
+  done('Done'),
+
+  /// Bugs the testers found; shown in its own panel beside the columns.
+  issues('Issues');
 
   const BoardColumn(this.label);
   final String label;
+
+  /// The kanban columns, left to right (Issues has its own panel).
+  static const kanban = [ideas, todo, inProgress, done];
 }
 
 /// One task on the board: a title and optional details.
@@ -174,6 +180,30 @@ class Board extends ChangeNotifier {
       }
     }
     changed();
+  }
+
+  /// Adds issues a tester reported, skipping titles already open in Issues.
+  /// Returns how many were added.
+  int addIssues(List<({String title, String text})> issues) {
+    final open = {
+      for (final c in inColumn(BoardColumn.issues)) c.title.toLowerCase(),
+    };
+    var added = 0;
+    for (final issue in issues) {
+      final title = issue.title.trim();
+      if (title.isEmpty || !open.add(title.toLowerCase())) continue;
+      cards.add(
+        TaskCard(
+          id: '${DateTime.now().microsecondsSinceEpoch}-$added',
+          title: title,
+          text: issue.text.trim(),
+          column: BoardColumn.issues,
+        ),
+      );
+      added++;
+    }
+    if (added > 0) changed();
+    return added;
   }
 
   void remove(TaskCard card) {

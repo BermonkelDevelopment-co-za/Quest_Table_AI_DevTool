@@ -91,7 +91,9 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   its edges, tap again to open it). Opened from the Insights panel's Quest Graph section.
 - `lib/board/`: Merlin Merge (the Branch Master) and the dev team's task board. `board.dart` (cards, columns,
   Done capped at 25, `FileBoardStore` = one JSON per project in `%LOCALAPPDATA%\QuestTable\board\`, `BoardManager`
-  from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note). Not an agent.
+  from `config/board.yaml`), `board_panel.dart` (panel above the bar, drag to Codey/Clyde, Merlin's note; an Issues panel at the right that folds to a strip).
+  Issues: a role with `issues_to_board: true` (the QA Engineer) writes `ISSUE: <title> | <details>` lines; `parseIssues`
+  (`lib/agents/status_line.dart`) reads them after the run and `Board.addIssues` adds them (same open title skipped). Not an agent.
 - `lib/hr/hr_panel.dart`: Bertha (HR, `config/hr.yaml`, staff picker): panel above the bar with a business card per
   staff member; agent cards show a ring of usage LEFT (100 - used) with the reset time. Not an agent.
 - `lib/cloud/`: the phone inbox (Merlin Merge Portal sync over Supabase). `cloud.dart` (`Cloud` interface,
@@ -129,7 +131,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
     with High/Medium/Low sections; points security/legal risks at those roles instead of reviewing them itself)
   - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
   - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `switch_when` (only its usage %),
-    `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools).
+    `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools), `on_pass`, `on_fail`.
+    `issues_to_board` is used (QA).
     `done_when` commands and `max_retries` are used (see `lib/chat/checks.dart`).
 - `assets/avatars/`: character avatars (`codey.webp`, `clyde.webp`, `cluhan.webp`), registered as assets
 - `windows/`: Windows runner (CMake)

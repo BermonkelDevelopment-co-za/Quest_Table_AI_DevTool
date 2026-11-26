@@ -428,10 +428,13 @@ class _BoardPanelState extends State<BoardPanel> {
     );
   }
 
+  /// Whether the Issues panel is folded down to a narrow strip.
+  bool _issuesMinimized = false;
+
   Widget _columns(BuildContext context, Board board) => Row(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final column in BoardColumn.values) ...[
+      for (final column in BoardColumn.kanban) ...[
         if (column != BoardColumn.ideas) const SizedBox(width: 10),
         Expanded(
           child: _BoardColumnView(
@@ -441,6 +444,26 @@ class _BoardPanelState extends State<BoardPanel> {
           ),
         ),
       ],
+      const SizedBox(width: 10),
+      // The testers' issues, beside the columns; folds to a strip.
+      AnimatedSize(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: _issuesMinimized
+            ? _IssuesStrip(
+                count: board.inColumn(BoardColumn.issues).length,
+                onOpen: () => setState(() => _issuesMinimized = false),
+              )
+            : SizedBox(
+                width: 230,
+                child: _BoardColumnView(
+                  board: board,
+                  column: BoardColumn.issues,
+                  session: _session,
+                  onMinimize: () => setState(() => _issuesMinimized = true),
+                ),
+              ),
+      ),
     ],
   );
 }
@@ -528,16 +551,67 @@ class _AgentDrop extends StatelessWidget {
   }
 }
 
+/// The Issues panel folded down: a narrow strip with the count.
+class _IssuesStrip extends StatelessWidget {
+  const _IssuesStrip({required this.count, required this.onOpen});
+
+  final int count;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.quest.removed;
+    return Tooltip(
+      message: 'Show issues',
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: 40,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.06),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Icon(Icons.bug_report_outlined, size: 18, color: color),
+              const SizedBox(height: 4),
+              Text(
+                '$count',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const RotatedBox(
+                quarterTurns: 1,
+                child: Text('Issues', style: TextStyle(fontSize: 13)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BoardColumnView extends StatelessWidget {
   const _BoardColumnView({
     required this.board,
     required this.column,
     required this.session,
+    this.onMinimize,
   });
 
   final Board board;
   final BoardColumn column;
   final QuestSession session;
+
+  /// Shown as a minimize button in the header (the Issues panel).
+  final VoidCallback? onMinimize;
 
   Future<void> _add(BuildContext context) async {
     final result = await _editCard(context, heading: 'New task');
@@ -558,6 +632,7 @@ class _BoardColumnView extends StatelessWidget {
       BoardColumn.todo => quest.accent,
       BoardColumn.inProgress => quest.warning,
       BoardColumn.done => quest.added,
+      BoardColumn.issues => quest.removed,
     };
     return DragTarget<TaskCard>(
       onWillAcceptWithDetails: (details) => details.data.column != column,
@@ -605,7 +680,8 @@ class _BoardColumnView extends StatelessWidget {
                         : '${cards.length}',
                     style: TextStyle(fontSize: 12, color: quest.muted),
                   ),
-                  if (column == BoardColumn.ideas || column == BoardColumn.todo)
+                  if (column != BoardColumn.inProgress &&
+                      column != BoardColumn.done)
                     IconButton(
                       tooltip: 'Add to ${column.label}',
                       visualDensity: VisualDensity.compact,
@@ -615,6 +691,14 @@ class _BoardColumnView extends StatelessWidget {
                     )
                   else
                     const SizedBox(width: 8, height: 34),
+                  if (onMinimize != null)
+                    IconButton(
+                      tooltip: 'Minimize issues',
+                      visualDensity: VisualDensity.compact,
+                      iconSize: 17,
+                      onPressed: onMinimize,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
                 ],
               ),
             ),

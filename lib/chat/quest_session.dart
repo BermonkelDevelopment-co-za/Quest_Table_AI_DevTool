@@ -1229,6 +1229,32 @@ class QuestSession extends ChangeNotifier {
     return '$prompt\n\n${graphContextSection(hits)}';
   }
 
+  /// Puts a tester's ISSUE: lines on the board's Issues panel.
+  void _reportIssues(
+    AgentTool tool,
+    List<({String title, String text})> issues,
+  ) {
+    final board = _board;
+    if (board == null || issues.isEmpty) return;
+    final finder = role.speaker(tool).name;
+    final added = board.addIssues([
+      for (final i in issues)
+        (
+          title: i.title,
+          text: [
+            if (i.text.isNotEmpty) i.text,
+            'Found by $finder',
+          ].join('\n\n'),
+        ),
+    ]);
+    if (added > 0) {
+      _note(
+        "$finder put $added ${added == 1 ? 'issue' : 'issues'} on "
+        "${manager.short}'s board",
+      );
+    }
+  }
+
   /// Runs one agent process; null when it couldn't start.
   Future<_RunOutcome?> _runTool(AgentTool tool, String prompt) async {
     final executable = switch (tool) {
@@ -1300,6 +1326,7 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
     var hitLimit = false;
     RoleStatus? status;
+    var issues = const <({String title, String text})>[];
     await for (final event in run.events) {
       if (event is SessionStarted) _sessionIds[key] = event.sessionId;
       if (event is RateLimitStatus && event.isLimited) {
@@ -1308,12 +1335,16 @@ class QuestSession extends ChangeNotifier {
       }
       if (event is RunFinished) {
         status = event.isError ? null : parseStatusLine(event.text);
+        if (!event.isError && role.issuesToBoard) {
+          issues = parseIssues(event.text);
+        }
       }
       chat.applyEvent(tool, event);
       _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
     }
     _run = null;
     _graph?.resume();
+    _reportIssues(tool, issues);
     notifyListeners();
 
     // An agent may have switched or created a branch.

@@ -150,6 +150,12 @@ BoardStore _previewBoards() {
     board.add('Add a settings screen with a dark mode toggle'),
     BoardColumn.done,
   );
+  board.addIssues([
+    (
+      title: 'Empty project name is accepted',
+      text: 'test/spellbook/new_project_test.dart fails\n\nFound by Bugsy',
+    ),
+  ]);
   return store;
 }
 

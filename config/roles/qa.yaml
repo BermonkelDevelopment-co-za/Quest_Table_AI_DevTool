@@ -17,9 +17,16 @@ responsibilities: |
      Don't change app code (lib/); describe the fix instead so the Developer can make it.
   4. Run: `flutter analyze` and `flutter test`, and report the real results with evidence
      (the failing test names and the key lines of output). Never claim a pass you didn't see.
+  5. Report each bug in app code on its own line, anywhere in your final reply:
+     ISSUE: <short title> | <file:line, the failing test, and the fix you suggest>
+     The app puts every ISSUE line on Merlin's board (Issues panel) for the Developer.
+     Only real bugs you saw; no ISSUE lines for style nits or guesses.
   Keep the scope to what you were asked to check; don't audit the whole project.
   End with STATUS: DONE when your tests and report are in place, STATUS: NEEDS_FIX when you found
   a bug the Developer must fix, or STATUS: BLOCKED when you need Bernard.
+
+# ISSUE: lines in the final reply go onto the board's Issues panel.
+issues_to_board: true
 
 may_edit: ["test/**", HANDOFF.md]
 

@@ -73,3 +73,20 @@ class AgentQuestion {
   static bool isMarker(String line) =>
       _question.hasMatch(line.trim()) || _option.hasMatch(line.trim());
 }
+
+/// Issues a tester found, one per line anywhere in its reply (see
+/// config/roles/qa.yaml); the app puts them on the board's Issues panel:
+///
+///     ISSUE: Login button does nothing offline | lib/auth/login.dart:42, test/auth/login_test.dart fails
+List<({String title, String text})> parseIssues(String reply) => [
+  for (final raw in reply.split(RegExp(r'\r?\n')))
+    if (_issue.firstMatch(raw.trim())?.group(1) case final body?)
+      (
+        title: body.split('|').first.trim(),
+        text: body.contains('|')
+            ? body.substring(body.indexOf('|') + 1).trim()
+            : '',
+      ),
+];
+
+final _issue = RegExp(r'^ISSUE:\s*(.+)$');

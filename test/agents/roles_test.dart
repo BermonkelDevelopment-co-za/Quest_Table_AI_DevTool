@@ -18,6 +18,7 @@ void main() {
     expect(qa.order, [AgentTool.codex, AgentTool.claude]);
     expect(qa.speaker(AgentTool.codex).name, 'Bugsy');
     expect(qa.speaker(AgentTool.claude).name, 'Clueso');
+    expect(qa.issuesToBoard, isTrue);
     final claude = qa.tuningFor(AgentTool.claude);
     expect(claude.allowedTools, contains('Edit(test/**)'));
     expect(claude.allowedTools, isNot(contains('Edit')));

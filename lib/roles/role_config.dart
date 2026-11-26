@@ -53,6 +53,7 @@ class RoleConfig {
     this.readOnly = false,
     this.checks = const [],
     this.maxRetries = 0,
+    this.issuesToBoard = false,
   });
 
   /// A role with no instructions or characters, for tests and fallbacks.
@@ -85,6 +86,10 @@ class RoleConfig {
 
   /// How many times the agent gets the failing output back to fix it.
   final int maxRetries;
+
+  /// `issues_to_board: true`: the role's ISSUE: lines go onto the board's
+  /// Issues panel (the testers).
+  final bool issuesToBoard;
 
   /// `read_only: true`: the role never gets Full access, even when it's
   /// picked in the prompt bar (e.g. the Security Reviewer).
@@ -147,6 +152,7 @@ class RoleConfig {
       sharedInstructions: _string(commonYaml['shared_instructions']) ?? '',
       responsibilities: _string(roleYaml['responsibilities']) ?? '',
       readOnly: roleYaml['read_only'] == true,
+      issuesToBoard: roleYaml['issues_to_board'] == true,
       checks: [
         for (final entry in _list(roleYaml['done_when']))
           if (entry is Map) ?_string(entry['command']),
