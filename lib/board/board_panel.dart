@@ -434,18 +434,7 @@ class _BoardPanelState extends State<BoardPanel> {
   Widget _columns(BuildContext context, Board board) => Row(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final column in BoardColumn.kanban) ...[
-        if (column != BoardColumn.ideas) const SizedBox(width: 10),
-        Expanded(
-          child: _BoardColumnView(
-            board: board,
-            column: column,
-            session: _session,
-          ),
-        ),
-      ],
-      const SizedBox(width: 10),
-      // The testers' issues, beside the columns; folds to a strip.
+      // The testers' issues, left of the columns; folds to a strip.
       AnimatedSize(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOutCubic,
@@ -464,6 +453,16 @@ class _BoardPanelState extends State<BoardPanel> {
                 ),
               ),
       ),
+      for (final column in BoardColumn.kanban) ...[
+        const SizedBox(width: 10),
+        Expanded(
+          child: _BoardColumnView(
+            board: board,
+            column: column,
+            session: _session,
+          ),
+        ),
+      ],
     ],
   );
 }
@@ -551,6 +550,14 @@ class _AgentDrop extends StatelessWidget {
   }
 }
 
+/// A board panel's fill: its column colour tinted over the app surface,
+/// 80% opaque so the backdrop only shows through a little.
+Color _panelColor(BuildContext context, Color color, {double tint = 0.10}) =>
+    Color.alphaBlend(
+      color.withValues(alpha: tint),
+      context.quest.surface,
+    ).withValues(alpha: 0.8);
+
 /// The Issues panel folded down: a narrow strip with the count.
 class _IssuesStrip extends StatelessWidget {
   const _IssuesStrip({required this.count, required this.onOpen});
@@ -569,7 +576,7 @@ class _IssuesStrip extends StatelessWidget {
         child: Container(
           width: 40,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.06),
+            color: _panelColor(context, color),
             border: Border.all(color: color.withValues(alpha: 0.35)),
             borderRadius: BorderRadius.circular(12),
           ),
@@ -639,7 +646,11 @@ class _BoardColumnView extends StatelessWidget {
       onAcceptWithDetails: (details) => board.move(details.data, column),
       builder: (context, candidates, _) => Container(
         decoration: BoxDecoration(
-          color: color.withValues(alpha: candidates.isNotEmpty ? 0.16 : 0.06),
+          color: _panelColor(
+            context,
+            color,
+            tint: candidates.isNotEmpty ? 0.22 : 0.10,
+          ),
           border: Border.all(
             color: candidates.isNotEmpty
                 ? color
@@ -697,7 +708,7 @@ class _BoardColumnView extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       iconSize: 17,
                       onPressed: onMinimize,
-                      icon: const Icon(Icons.chevron_right),
+                      icon: const Icon(Icons.chevron_left),
                     ),
                 ],
               ),
