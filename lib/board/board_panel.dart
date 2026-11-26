@@ -551,12 +551,9 @@ class _AgentDrop extends StatelessWidget {
 }
 
 /// A board panel's fill: its column colour tinted over the app surface,
-/// 80% opaque so the backdrop only shows through a little.
+/// fully opaque.
 Color _panelColor(BuildContext context, Color color, {double tint = 0.10}) =>
-    Color.alphaBlend(
-      color.withValues(alpha: tint),
-      context.quest.surface,
-    ).withValues(alpha: 0.8);
+    Color.alphaBlend(color.withValues(alpha: tint), context.quest.surface);
 
 /// The Issues panel folded down: a narrow strip with the count.
 class _IssuesStrip extends StatelessWidget {
@@ -823,7 +820,10 @@ class _CardTile extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
           decoration: BoxDecoration(
             border: stakeholder == null
-                ? Border.all(color: quest.border)
+                ? Border.all(
+                    color: quest.muted.withValues(alpha: 0.45),
+                    width: 1.2,
+                  )
                 : Border.all(color: stakeholderColor, width: 1.5),
             borderRadius: BorderRadius.circular(10),
           ),
