@@ -304,10 +304,11 @@ class _TabChip extends StatelessWidget {
               children: [
                 Opacity(
                   opacity: exited ? 0.5 : 1,
-                  child: Image.asset(
-                    'assets/icons/powershell.png',
-                    width: 16,
-                    height: 16,
+                  // Not the PowerShell logo: that's Microsoft's trademark.
+                  child: const Icon(
+                    Icons.terminal,
+                    size: 16,
+                    color: Color(0xFF5B9BF0),
                   ),
                 ),
                 const SizedBox(width: 6),

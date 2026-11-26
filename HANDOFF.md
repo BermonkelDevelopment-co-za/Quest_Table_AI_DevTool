@@ -1,10 +1,21 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-26 (installed release build)
+Last updated by: Claude Code — 2026-11-26 (legal prep for public release)
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Legal prep for public release (2026-11-26). Bernard's strategy: Quest Table free + open source, only the hosted
+  Merlin Merge Portal may become a paid subscription. His decisions: MIT licence, copyright "Bernard Judels
+  (Bermonkel Development)", Claude = bring-your-own login + notices (he emails Anthropic for written OK),
+  ChatGPT tab removed entirely. Done: `LICENSE`, real `README.md` (BYO accounts, not affiliated, as-is,
+  Legal Advisor not legal advice), Spellbook menu "About Quest Table & licences" (`showAboutQuestTable`,
+  `aboutNotice` in `lib/spellbook/spellbook.dart`; Flutter licence page), ChatGPT tab + `webview_windows` +
+  `assets/topbar/chatgpt.png|quests.png` removed (header has no tab switch now), PowerShell logo replaced by
+  `Icons.terminal`, `docs/legal/PRIVACY-DRAFT.md`, `TERMS-DRAFT.md`, `RELEASE-CHECKLIST.md`. Git history
+  scanned for secrets: none. flutter analyze clean, flutter test all passed, Windows debug build OK.
+  NOT checked visually in the running app. Open items are in `docs/legal/RELEASE-CHECKLIST.md` (avatars
+  codey/clyde/cluhan show OpenAI/Claude logos and need redrawing by Bernard).
 - Installed build (2026-11-26): `tool/install.ps1` = `flutter build windows --release` + robocopy /MIR to `%LOCALAPPDATA%\Programs\QuestTable` + desktop shortcut (Bernard's desktop is under OneDrive). Ran it once: installed exe starts. Settings/history/boards live in `%LOCALAPPDATA%\QuestTable`, shared with `flutter run`.
 - Stakeholder cards (2026-11-26): `takeFromInbox` sets `TaskCard.stakeholder` = the sender's email when it isn't the signed-in account (saved in the board JSON). `_CardTile` draws those cards with a sky-blue (`stakeholderColor` 0xFF38BDF8) tint and 1.5 px border plus a handshake icon, "Stakeholder" and the email. Cards taken before this change have no sender saved, so they look normal. Test in `test/cloud/phone_inbox_test.dart`; sample card in the web preview. Checked in the preview (dark).
 - Board Issues panel (2026-11-26): `BoardColumn.issues` (kept out of `BoardColumn.kanban`) shown as a 230 px panel at the left of Merlin's board (moved 2026-11-26; board panels now fully opaque: column tint over the surface, `_panelColor`; normal cards have a 1.2 px muted border) with a minimize button; minimized = 40 px strip (bug icon, count, "Issues"), not saved across restarts. Issues cards drag like any card (onto Codey/Clyde or a column) and can be added by hand. QA (`config/roles/qa.yaml`: `issues_to_board: true` + step 5 telling Bugsy/Clueso to write `ISSUE: <title> | <details>`) runs: `QuestSession._reportIssues` puts them on the board with "Found by <name>" and a chat note; duplicates of an open title are skipped. Other roles' ISSUE lines are ignored. Tests: `test/board/issues_test.dart`. Checked in the web preview (sample issue from Bugsy in `_previewBoards`). Not tried with a real QA run.

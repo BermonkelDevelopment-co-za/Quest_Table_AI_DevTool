@@ -306,30 +306,6 @@ void main() {
     expect(session.isBusy, isTrue);
   });
 
-  testWidgets('the ChatGPT tab opens next to the quests and back', (
-    tester,
-  ) async {
-    await pumpApp(tester);
-    expect(find.byType(TextField), findsOneWidget);
-
-    await tester.tap(find.text('ChatGPT'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-
-    // There's no real WebView2 in tests, so the tab is loading or shows its
-    // error; either way the quest composer is hidden.
-    expect(find.byType(TextField), findsNothing);
-    expect(
-      find.byType(CircularProgressIndicator).evaluate().isNotEmpty ||
-          find.text("Couldn't open ChatGPT.").evaluate().isNotEmpty,
-      isTrue,
-    );
-
-    await tester.tap(find.text('Quests'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(TextField), findsOneWidget);
-  });
-
   testWidgets('the insights panel slides open and closed', (tester) async {
     await pumpApp(tester);
     expect(find.text('Environment'), findsNothing);

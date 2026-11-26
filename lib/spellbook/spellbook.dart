@@ -155,6 +155,12 @@ class SpellbookButton extends StatelessWidget {
               ),
             ),
           ),
+        const Divider(height: 8),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.info_outline, size: 20),
+          onPressed: () => showAboutQuestTable(context),
+          child: const Text('About Quest Table & licences'),
+        ),
       ],
       builder: (context, controller, _) => _BookButton(
         open: controller.isOpen,
@@ -165,6 +171,30 @@ class SpellbookButton extends StatelessWidget {
     );
   }
 }
+
+/// Who made it, the MIT licence, the bring-your-own-account notice, and
+/// Flutter's licence page with every package's licence.
+void showAboutQuestTable(BuildContext context) => showAboutDialog(
+  context: context,
+  applicationName: 'Quest Table',
+  applicationLegalese:
+      '© 2026 Bernard Judels (Bermonkel Development)\nMIT License',
+  children: const [
+    SizedBox(height: 16),
+    Text(aboutNotice, style: TextStyle(fontSize: 13)),
+  ],
+);
+
+/// Shown in the About dialog; keep in line with README.md "Legal".
+const aboutNotice =
+    'Quest Table runs the Claude Code and Codex command-line tools you '
+    'installed yourself, signed in with your own accounts. You are '
+    'responsible for following Anthropic\'s and OpenAI\'s terms for those '
+    'accounts. Quest Table is not affiliated with or endorsed by Anthropic '
+    'or OpenAI. Claude, Claude Code, OpenAI and Codex are names or '
+    'trademarks of their owners.\n\n'
+    'The Legal Advisor role is an AI agent, not a lawyer: its reports are '
+    'not legal advice.';
 
 Future<void> showNewProjectDialog(
   BuildContext context,

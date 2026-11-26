@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../agents/status_line.dart';
 import '../board/board.dart';
 import '../board/board_panel.dart';
-import '../chatgpt/chatgpt_tab.dart';
 import '../game/climber_panel.dart';
 import '../game/runner_strip.dart';
 import '../graph/quest_graph_panel.dart';
@@ -33,8 +32,8 @@ import 'widgets/limit_card.dart';
 import 'widgets/message_markdown.dart';
 import 'widgets/step_group_tile.dart';
 
-/// The main screen: a header with the Quests / ChatGPT switch, then either
-/// the quest chat (conversation, limit card, prompt box) or the ChatGPT tab.
+/// The main screen: a header, then the quest chat (conversation, limit card,
+/// prompt box).
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     required this.session,
@@ -54,18 +53,10 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   static const _columnWidth = 780.0;
 
-  _Tab _tab = _Tab.quests;
-
-  /// The ChatGPT tab is only built once opened, so it uses no data before.
-  bool _chatGptOpened = false;
-
   bool _insightsOpen = false;
   bool _terminalOpen = false;
 
-  void _toggleTerminal() {
-    if (_tab != _Tab.quests) return;
-    setState(() => _terminalOpen = !_terminalOpen);
-  }
+  void _toggleTerminal() => setState(() => _terminalOpen = !_terminalOpen);
 
   bool _sidebarOpen = false;
 
@@ -93,8 +84,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _onKey(KeyEvent event) {
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.backquote &&
-        HardwareKeyboard.instance.isControlPressed &&
-        _tab == _Tab.quests) {
+        HardwareKeyboard.instance.isControlPressed) {
       _toggleTerminal();
       return true;
     }
@@ -102,11 +92,6 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _onChange() => setState(() {});
-
-  void _selectTab(_Tab tab) => setState(() {
-    _tab = tab;
-    if (tab == _Tab.chatGpt) _chatGptOpened = true;
-  });
 
   Future<void> _pickProject() async {
     if (_session.isBusy || _chat.isPreview) return;
@@ -134,8 +119,6 @@ class _ChatScreenState extends State<ChatScreen> {
                       : _session.projectName ?? 'Choose a project',
                   chat: _chat,
                   onPickProject: _pickProject,
-                  tab: _tab,
-                  onTabChanged: _selectTab,
                   sidebarOpen: _sidebarOpen,
                   onToggleSidebar: () =>
                       setState(() => _sidebarOpen = !_sidebarOpen),
@@ -147,42 +130,30 @@ class _ChatScreenState extends State<ChatScreen> {
                   session: _session,
                 ),
                 Expanded(
-                  // A stack keeps the ChatGPT page alive while you're in Quests,
-                  // so switching back doesn't reload it.
-                  child: IndexedStack(
-                    index: _tab.index,
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          QuestSidebar(
-                            session: _session,
-                            open: _sidebarOpen,
-                            onOpenProject: _pickProject,
-                          ),
-                          Expanded(
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: _questView(
-                                    context,
-                                    notice,
-                                    hasProject,
-                                  ),
-                                ),
-                                TerminalPanel(
-                                  open: _terminalOpen,
-                                  workingDirectory: _session.projectDir,
-                                  onClose: () =>
-                                      setState(() => _terminalOpen = false),
-                                  shellStarter: widget.shellStarter,
-                                ),
-                              ],
-                            ),
-                          ),
-                          InsightsPanel(session: _session, open: _insightsOpen),
-                        ],
+                      QuestSidebar(
+                        session: _session,
+                        open: _sidebarOpen,
+                        onOpenProject: _pickProject,
                       ),
-                      _chatGptOpened ? const ChatGptTab() : const SizedBox(),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: _questView(context, notice, hasProject),
+                            ),
+                            TerminalPanel(
+                              open: _terminalOpen,
+                              workingDirectory: _session.projectDir,
+                              onClose: () =>
+                                  setState(() => _terminalOpen = false),
+                              shellStarter: widget.shellStarter,
+                            ),
+                          ],
+                        ),
+                      ),
+                      InsightsPanel(session: _session, open: _insightsOpen),
                     ],
                   ),
                 ),
@@ -522,8 +493,6 @@ class _WorkingLine extends StatelessWidget {
   }
 }
 
-enum _Tab { quests, chatGpt }
-
 class _Header extends StatelessWidget {
   const _Header({
     required this.projectName,
@@ -531,8 +500,6 @@ class _Header extends StatelessWidget {
     required this.onPickProject,
     required this.sidebarOpen,
     required this.onToggleSidebar,
-    required this.tab,
-    required this.onTabChanged,
     required this.insightsOpen,
     required this.onToggleInsights,
     required this.terminalOpen,
@@ -545,8 +512,6 @@ class _Header extends StatelessWidget {
   final VoidCallback onPickProject;
   final bool sidebarOpen;
   final VoidCallback onToggleSidebar;
-  final _Tab tab;
-  final ValueChanged<_Tab> onTabChanged;
   final bool insightsOpen;
   final VoidCallback onToggleInsights;
   final bool terminalOpen;
@@ -575,7 +540,7 @@ class _Header extends StatelessWidget {
                     'projects',
                     tooltip: sidebarOpen ? 'Hide quests' : 'Show quests',
                     open: sidebarOpen,
-                    onPressed: tab == _Tab.quests ? onToggleSidebar : null,
+                    onPressed: onToggleSidebar,
                   ),
                   const SizedBox(width: 4),
                   InkWell(
@@ -637,36 +602,6 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           _ThemeButton(session: session),
-          const SizedBox(width: 4),
-          SegmentedButton<_Tab>(
-            showSelectedIcon: false,
-            style: SegmentedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              textStyle: const TextStyle(fontSize: 13),
-            ),
-            segments: const [
-              ButtonSegment(
-                value: _Tab.quests,
-                icon: Image(
-                  image: AssetImage('assets/topbar/quests.png'),
-                  width: 26,
-                  height: 26,
-                ),
-                label: Text('Quests'),
-              ),
-              ButtonSegment(
-                value: _Tab.chatGpt,
-                icon: Image(
-                  image: AssetImage('assets/topbar/chatgpt.png'),
-                  width: 26,
-                  height: 26,
-                ),
-                label: Text('ChatGPT'),
-              ),
-            ],
-            selected: {tab},
-            onSelectionChanged: (selection) => onTabChanged(selection.single),
-          ),
           const SizedBox(width: 12),
           Expanded(
             child: FittedBox(
@@ -679,23 +614,20 @@ class _Header extends StatelessWidget {
                     _UsagePill(tool: tool, percent: chat.usagePercent(tool)),
                   ],
                   const SizedBox(width: 6),
-                  SpellbookButton(
-                    session: session,
-                    enabled: tab == _Tab.quests,
-                  ),
+                  SpellbookButton(session: session),
                   _ArtButton(
                     'terminal',
                     tooltip: terminalOpen
                         ? 'Hide terminal (Ctrl+`)'
                         : 'Show terminal (Ctrl+`)',
                     open: terminalOpen,
-                    onPressed: tab == _Tab.quests ? onToggleTerminal : null,
+                    onPressed: onToggleTerminal,
                   ),
                   _ArtButton(
                     'insights',
                     tooltip: insightsOpen ? 'Hide insights' : 'Show insights',
                     open: insightsOpen,
-                    onPressed: tab == _Tab.quests ? onToggleInsights : null,
+                    onPressed: onToggleInsights,
                   ),
                 ],
               ),

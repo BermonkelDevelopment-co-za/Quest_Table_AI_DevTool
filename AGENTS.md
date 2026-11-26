@@ -10,8 +10,7 @@ and shows usage bars for both tools.
 Current state: the chat screen runs real Claude and Codex quests in a chosen project folder, streams
 their output, refreshes Claude usage, and supports stop and a manual handover from the limit card.
 Two roles with characters: Developer (Codey on Codex, Clyde on Claude) and Legal Advisor (CLuhan on
-Claude), picked in the input box. A ChatGPT tab shows chatgpt.com in WebView2 (Bernard's own ChatGPT
-plan, no Codex usage, no API). An Insights panel slides in from the right with the environment and, per
+Claude), picked in the input box. An Insights panel slides in from the right with the environment and, per
 agent, usage, context, tokens, runs, last status and output files. Quests are saved and listed in a
 sidebar that slides in from the left (projects, their quests, recents). The Codex-style prompt bar picks the
 character, role, access level (read only / approve for me / full access) and each tool's model and effort.
@@ -22,9 +21,8 @@ After DONE the app runs the role's `done_when` commands and retries on failure. 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
 - Target: **Windows desktop** (other platform folders exist from the template but aren't in use)
-- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `webview_windows`, `xterm`, `supabase_flutter`,
-  `flutter_pty` (needs the
-  WebView2 runtime, built into Windows 11); dev: `flutter_test`, `flutter_lints ^6.0.0`
+- Dependencies: `cupertino_icons`, `flutter_markdown_plus`, `yaml`, `file_selector`, `xterm`, `supabase_flutter`,
+  `flutter_pty`, `sqlite3`, `desktop_drop`; dev: `flutter_test`, `flutter_lints ^6.0.0`
 - Runs the installed CLIs with `dart:io` `Process.start` (never through a shell):
   Claude Code's `claude.exe` from the npm install, and Codex from `CODEX_CLI_PATH` in `~/.codex/config.toml`
 
@@ -37,7 +35,8 @@ Then click the project name at the top left to choose a folder. The Claude Code 
 (`claude auth status`).
 
 Installed copy (runs without VS Code): `powershell -ExecutionPolicy Bypass -File tool\install.ps1` builds release,
-mirrors `build\windowsdunner\Release` to `%LOCALAPPDATA%\Programs\QuestTable` and makes a "Quest Table"
+mirrors `build\windowsd
+unner\Release` to `%LOCALAPPDATA%\Programs\QuestTable` and makes a "Quest Table"
 desktop shortcut. Run it again to update (close the app first; the script refuses while it's running).
 
 ## How to test
@@ -77,8 +76,6 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   - `agent_stats.dart`: per-tool stats for the Insights panel (runs, tokens, context, outputs, last status)
   - `chat_screen.dart`, `widgets/` (incl. `insights_panel.dart`, `quest_sidebar.dart`), `step_labels.dart`: the UI
   - `demo_conversation.dart`: sample quest for the preview and tests
-- `lib/chatgpt/chatgpt_tab.dart`: the ChatGPT tab (WebView2). Loads only when first opened; login is kept in
-  `%LOCALAPPDATA%\QuestTable\WebView2`. The app can't read or send its messages.
 - `lib/history/quest_store.dart`: saved projects and quests. `FileQuestStore` writes
   `%LOCALAPPDATA%\QuestTable\history\index.json` plus one `quests/<id>.jsonl` log per quest (role, prompts,
   notes, handovers, agent events); reopening a quest replays the log. `MemoryQuestStore` for tests/preview.
@@ -142,6 +139,14 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
     `done_when` commands and `max_retries` are used (see `lib/chat/checks.dart`).
 - `assets/avatars/`: character avatars (`codey.webp`, `clyde.webp`, `cluhan.webp`), registered as assets
 - `windows/`: Windows runner (CMake)
+
+## Legal / public release
+- MIT licence (`LICENSE`, © 2026 Bernard Judels (Bermonkel Development)). Strategy: the app is free and
+  open source; only the hosted Merlin Merge Portal may become paid.
+- Users bring their own Claude Code / Codex installs and logins; Quest Table never handles their credentials.
+  Keep the "not affiliated with Anthropic/OpenAI" notice in README.md and `aboutNotice` (`lib/spellbook/spellbook.dart`) in sync.
+- No other companies' logos in assets (the ChatGPT tab and the PowerShell logo were removed for this).
+- Open items: `docs/legal/RELEASE-CHECKLIST.md`.
 
 ## Off-limits (don't edit by hand)
 - `pubspec.lock`: change it only through `flutter pub get` / `flutter pub add`
