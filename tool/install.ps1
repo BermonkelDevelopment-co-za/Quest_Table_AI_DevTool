@@ -31,7 +31,10 @@ $shell = New-Object -ComObject WScript.Shell
 $shortcut = $shell.CreateShortcut($link)
 $shortcut.TargetPath = $exe
 $shortcut.WorkingDirectory = $target
+$shortcut.IconLocation = "$exe,0"
 $shortcut.Save()
+# Windows caches icons per path, so a new app icon wouldn't show without this.
+ie4uinit.exe -show
 
 Write-Host "Installed: $exe"
 Write-Host "Shortcut:  $link"
