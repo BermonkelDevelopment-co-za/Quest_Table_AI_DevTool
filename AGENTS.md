@@ -36,6 +36,10 @@ flutter run -d windows
 Then click the project name at the top left to choose a folder. The Claude Code CLI must be logged in
 (`claude auth status`).
 
+Installed copy (runs without VS Code): `powershell -ExecutionPolicy Bypass -File tool\install.ps1` builds release,
+mirrors `build\windowsdunner\Release` to `%LOCALAPPDATA%\Programs\QuestTable` and makes a "Quest Table"
+desktop shortcut. Run it again to update (close the app first; the script refuses while it's running).
+
 ## How to test
 ```bash
 flutter analyze
