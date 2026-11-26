@@ -5,6 +5,7 @@ Last updated by: Claude Code — 2026-11-26 (legal prep for public release)
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- App icon (2026-11-26): Bernard's table + wizard hat art as `windows/runner/resources/app_icon.ico` (white background made transparent from the corners, cropped, sizes 16-256). Windows debug build OK; not yet installed with tool/install.ps1 (Windows may cache the old shortcut icon).
 - Legal prep for public release (2026-11-26). Bernard's strategy: Quest Table free + open source, only the hosted
   Merlin Merge Portal may become a paid subscription. His decisions: MIT licence, copyright "Bernard Judels
   (Bermonkel Development)", Claude = bring-your-own login + notices (he emails Anthropic for written OK),
