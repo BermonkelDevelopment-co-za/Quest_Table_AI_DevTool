@@ -146,6 +146,14 @@ BoardStore _previewBoards() {
       text: 'Store them next to the quest history.',
     )
     ..add('Fix the login redirect after sign-in');
+  board
+          .add(
+            'Let customers export their invoices',
+            text: 'Sent from the portal.',
+            column: BoardColumn.ideas,
+          )
+          .stakeholder =
+      'sam@example.com';
   board.move(
     board.add('Add a settings screen with a dark mode toggle'),
     BoardColumn.done,

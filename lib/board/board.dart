@@ -36,6 +36,7 @@ class TaskCard {
     List<String>? photos,
     this.cloudId,
     this.cloudPhotos = const [],
+    this.stakeholder,
   }) : photos = photos ?? [];
 
   final String id;
@@ -60,6 +61,10 @@ class TaskCard {
   String? cloudId;
   List<String> cloudPhotos;
 
+  /// Email of the stakeholder who sent it from the portal; null for your
+  /// own cards.
+  String? stakeholder;
+
   static const queued = 'Queued';
 
   /// What the agent gets when the card is started. Photos are listed by
@@ -83,6 +88,7 @@ class TaskCard {
     if (photos.isNotEmpty) 'photos': photos,
     if (cloudId != null) 'cloudId': cloudId,
     if (cloudPhotos.isNotEmpty) 'cloudPhotos': cloudPhotos,
+    if (stakeholder != null) 'stakeholder': stakeholder,
   };
 
   static TaskCard? fromJson(Object? json) {
@@ -112,6 +118,9 @@ class TaskCard {
           for (final p in list)
             if (p is String) p,
       ],
+      stakeholder: json['stakeholder'] is String
+          ? json['stakeholder'] as String
+          : null,
     );
   }
 }

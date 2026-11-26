@@ -765,6 +765,10 @@ class _DraggableCard extends StatelessWidget {
   }
 }
 
+/// Cards from stakeholders (other portal users): sky blue, a colour no
+/// column uses.
+const stakeholderColor = Color(0xFF38BDF8);
+
 class _CardTile extends StatelessWidget {
   const _CardTile({
     required this.card,
@@ -802,8 +806,15 @@ class _CardTile extends StatelessWidget {
     final quest = context.quest;
     final agent = card.agent;
     final badge = card.badge;
+    final stakeholder = card.stakeholder;
     return Material(
-      color: quest.background,
+      // A stakeholder's card is tinted in its own colour, so it stands out.
+      color: stakeholder == null
+          ? quest.background
+          : Color.alphaBlend(
+              stakeholderColor.withValues(alpha: 0.14),
+              quest.background,
+            ),
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
@@ -811,7 +822,9 @@ class _CardTile extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
           decoration: BoxDecoration(
-            border: Border.all(color: quest.border),
+            border: stakeholder == null
+                ? Border.all(color: quest.border)
+                : Border.all(color: stakeholderColor, width: 1.5),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
@@ -821,6 +834,42 @@ class _CardTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (stakeholder != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Tooltip(
+                          message: 'From stakeholder $stakeholder',
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.handshake_outlined,
+                                size: 14,
+                                color: stakeholderColor,
+                              ),
+                              const SizedBox(width: 4),
+                              const Text(
+                                'Stakeholder',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: stakeholderColor,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  stakeholder,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: quest.muted,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     Text(
                       card.title,
                       maxLines: 2,

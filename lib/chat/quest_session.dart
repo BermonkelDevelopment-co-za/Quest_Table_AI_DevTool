@@ -326,7 +326,11 @@ class QuestSession extends ChangeNotifier {
     await cloud.claim(card, project: project, column: column.name);
     local
       ..cloudId = card.id
-      ..cloudPhotos = card.photos;
+      ..cloudPhotos = card.photos
+      // Someone else's card (a stakeholder), not one you sent yourself.
+      ..stakeholder = card.from != null && card.from != cloud.email
+          ? card.from
+          : null;
     board.changed();
     return true;
   }

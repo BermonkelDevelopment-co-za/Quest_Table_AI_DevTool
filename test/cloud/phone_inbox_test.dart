@@ -105,6 +105,26 @@ void main() {
     expect(await cloud.inbox(), isEmpty);
   });
 
+  test("a stakeholder's card is marked as theirs; your own is not", () async {
+    final cloud = FakeCloud([
+      const CloudCard(id: 'c1', title: 'Mine', from: 'me@example.com'),
+      const CloudCard(id: 'c2', title: 'Theirs', from: 'sam@example.com'),
+    ]);
+    await cloud.verifyCode('me@example.com', '123456');
+    final session = _session(cloud);
+    await session.takeFromInbox(cloud.cards[0]);
+    await session.takeFromInbox(cloud.cards[1]);
+
+    final cards = session.board!.cards;
+    expect(cards[0].stakeholder, isNull);
+    expect(cards[1].stakeholder, 'sam@example.com');
+    // Kept when the board is saved and loaded again.
+    expect(
+      TaskCard.fromJson(cards[1].toJson())!.stakeholder,
+      'sam@example.com',
+    );
+  });
+
   test('a phone card done here is removed from the cloud', () async {
     final cloud = FakeCloud([
       const CloudCard(id: 'c1', title: 'Ship it', photos: ['u1/c1/a.png']),
