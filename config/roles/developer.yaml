@@ -33,7 +33,7 @@ done_when:
   - command: flutter analyze
   - command: flutter test
 
-on_pass: finish            # back to Bernard, or the next open task in TASKS.md
+on_pass: QA Engineer       # board cards with "QA check" on; otherwise back to Bernard
 on_fail: Developer
 max_retries: 2
 

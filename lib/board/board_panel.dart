@@ -423,6 +423,7 @@ class _BoardPanelState extends State<BoardPanel> {
           ),
           const SizedBox(width: 10),
         ],
+        _QaCheckSwitch(session: _session),
         _AutoStartSwitch(session: _session),
       ],
     );
@@ -496,6 +497,40 @@ class _AutoStartSwitch extends StatelessWidget {
             child: Switch(
               value: session.board!.autoStart,
               onChanged: session.setBoardAutoStart,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// After a card is DONE, the QA Engineer checks it; problems go back to the
+/// developer (the roles' `on_pass` / `on_fail`).
+class _QaCheckSwitch extends StatelessWidget {
+  const _QaCheckSwitch({required this.session});
+
+  final QuestSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message:
+          'When a card is done, the QA Engineer checks it and sends problems '
+          'back to the developer (at most ${QuestSession.maxChainRuns} extra '
+          'runs per card)',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'QA check',
+            style: TextStyle(fontSize: 12.5, color: context.quest.muted),
+          ),
+          Transform.scale(
+            scale: 0.7,
+            child: Switch(
+              value: session.board!.qaCheck,
+              onChanged: session.setBoardQaCheck,
             ),
           ),
         ],

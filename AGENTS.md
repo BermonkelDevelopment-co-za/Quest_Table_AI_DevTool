@@ -134,8 +134,10 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
     with High/Medium/Low sections; points security/legal risks at those roles instead of reviewing them itself)
   - `legal.yaml`: Legal Advisor (CLuhan, Claude only, so no handover)
   - Used today: `name`, `order`, `responsibilities`, `tuning`, `personas`. Not yet: `switch_when` (only its usage %),
-    `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools), `on_pass`, `on_fail`.
-    `issues_to_board` is used (QA).
+    `pause_when`, `triggers`, `may_edit` (only enforced through Claude's allowed tools).
+    `issues_to_board` is used (QA). `on_pass` / `on_fail` are used for board cards while the board's "QA check" switch
+    is on (`QuestSession._followRoles`: Developer DONE → QA Engineer, QA NEEDS_FIX → Developer with the report,
+    at most `maxChainRuns` = 3 extra runs per card).
     `done_when` commands and `max_retries` are used (see `lib/chat/checks.dart`).
 - `assets/avatars/`: character avatars (`codey.webp`, `clyde.webp`, `cluhan.webp`), registered as assets
 - `windows/`: Windows runner (CMake)

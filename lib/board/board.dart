@@ -130,6 +130,7 @@ class Board extends ChangeNotifier {
   Board({
     List<TaskCard>? cards,
     this.autoStart = false,
+    this.qaCheck = false,
     this.onSave,
     this.photoDir,
   }) : cards = cards ?? [];
@@ -146,6 +147,10 @@ class Board extends ChangeNotifier {
 
   /// Start cards dropped on an agent without asking first.
   bool autoStart;
+
+  /// After a card's run, follow the roles' `on_pass` / `on_fail` (Developer
+  /// DONE → QA Engineer; QA NEEDS_FIX → back to the Developer).
+  bool qaCheck;
 
   final void Function(Board board)? onSave;
 
@@ -274,6 +279,11 @@ class Board extends ChangeNotifier {
     changed();
   }
 
+  void setQaCheck(bool on) {
+    qaCheck = on;
+    changed();
+  }
+
   /// Saves and redraws after a change made directly on a card.
   void changed() {
     onSave?.call(this);
@@ -282,6 +292,7 @@ class Board extends ChangeNotifier {
 
   Map<String, Object?> toJson() => {
     'autoStart': autoStart,
+    'qaCheck': qaCheck,
     'cards': [for (final card in cards) card.toJson()],
   };
 
@@ -294,6 +305,7 @@ class Board extends ChangeNotifier {
     return Board(
       photoDir: photoDir,
       autoStart: map['autoStart'] == true,
+      qaCheck: map['qaCheck'] == true,
       cards: [
         if (map['cards'] case final List list)
           for (final item in list) ?TaskCard.fromJson(item),

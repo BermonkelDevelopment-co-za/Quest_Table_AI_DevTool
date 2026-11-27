@@ -397,7 +397,8 @@ class QuestSession extends ChangeNotifier {
     selectStaff(dev, tool);
     board.move(card, BoardColumn.inProgress);
     _photosForNextRun = card.photos;
-    final outcome = await _send(card.prompt);
+    var outcome = await _send(card.prompt);
+    if (board.qaCheck) outcome = await _followRoles(card, outcome);
     card.questId = _questId;
     if (board.cards.contains(card)) {
       switch (outcome?.status) {
@@ -412,6 +413,45 @@ class QuestSession extends ChangeNotifier {
       }
     }
     _afterRun();
+  }
+
+  /// Extra runs the QA check may add to one card: QA, the Developer's fix,
+  /// and QA's retest. Odd, so a Developer ↔ QA loop always ends on QA.
+  static const maxChainRuns = 3;
+
+  /// Hands [card] on along the roles' `on_pass` / `on_fail` (Developer DONE
+  /// → QA Engineer, QA NEEDS_FIX → Developer with the tester's report) until
+  /// a role finishes, a run doesn't end with DONE or NEEDS_FIX, or
+  /// [maxChainRuns] is used up. Returns the last run's outcome.
+  Future<_RunOutcome?> _followRoles(TaskCard card, _RunOutcome? outcome) async {
+    for (var runs = 0; runs < maxChainRuns; runs++) {
+      final from = role;
+      final nextName = switch (outcome?.status) {
+        RoleStatus.done => from.onPass,
+        RoleStatus.needsFix => from.onFail,
+        _ => null,
+      };
+      final next = roles.where((r) => r.name == nextName).firstOrNull;
+      // Its own on_fail is the role's retry, which _verify already did.
+      if (next == null || identical(next, from)) return outcome;
+      final fromName = from.speaker(chat.activeAgent).name;
+      final reply = chat.items.whereType<AgentReply>().lastOrNull?.text ?? '';
+      final tool = next.order.contains(card.agent) && next == devRole
+          ? card.agent!
+          : next.order.first;
+      selectStaff(next, tool);
+      if (!identical(role, next)) return outcome;
+      outcome = await _send(switch (outcome!.status) {
+        RoleStatus.needsFix =>
+          '$fromName (${from.name}) checked the task below and found '
+              'problems. Fix them, then run the checks again.\n\n'
+              'Task: ${card.prompt}\n\nReport:\n$reply',
+        _ =>
+          '$fromName (${from.name}) finished the task below. Check it '
+              '(start from `git diff`).\n\nTask: ${card.prompt}',
+      });
+    }
+    return outcome;
   }
 
   /// After a run: show the note again and start the next queued card.
@@ -431,6 +471,8 @@ class QuestSession extends ChangeNotifier {
     board.setAutoStart(on);
     if (on) _runNextOnBoard();
   }
+
+  void setBoardQaCheck(bool on) => _board?.setQaCheck(on);
 
   /// Starts the next card explicitly dropped on an agent while busy
   /// ("Queued"), or — while Auto-start is on — the next plain To do card

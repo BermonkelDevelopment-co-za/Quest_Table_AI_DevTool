@@ -54,6 +54,8 @@ class RoleConfig {
     this.checks = const [],
     this.maxRetries = 0,
     this.issuesToBoard = false,
+    this.onPass,
+    this.onFail,
   });
 
   /// A role with no instructions or characters, for tests and fallbacks.
@@ -90,6 +92,12 @@ class RoleConfig {
   /// `issues_to_board: true`: the role's ISSUE: lines go onto the board's
   /// Issues panel (the testers).
   final bool issuesToBoard;
+
+  /// `on_pass` / `on_fail`: the role that takes a board card next after
+  /// STATUS: DONE / NEEDS_FIX (e.g. Developer → QA Engineer → Developer).
+  /// Null for `finish`. Only followed while the board's QA check is on.
+  final String? onPass;
+  final String? onFail;
 
   /// `read_only: true`: the role never gets Full access, even when it's
   /// picked in the prompt bar (e.g. the Security Reviewer).
@@ -157,6 +165,8 @@ class RoleConfig {
         for (final entry in _list(roleYaml['done_when']))
           if (entry is Map) ?_string(entry['command']),
       ],
+      onPass: _next(roleYaml['on_pass']),
+      onFail: _next(roleYaml['on_fail']),
       maxRetries: switch (roleYaml['max_retries']) {
         final int n when n > 0 => n,
         _ => 0,
@@ -201,4 +211,9 @@ class RoleConfig {
       value is List ? value.toList() : const [];
 
   static String? _string(Object? value) => value is String ? value : null;
+
+  static String? _next(Object? value) {
+    final name = _string(value);
+    return name == 'finish' ? null : name;
+  }
 }
