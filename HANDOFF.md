@@ -1,10 +1,12 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-26 (legal prep for public release)
+Last updated by: Claude Code — 2026-11-27 (Auto-start loop fix)
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- Auto-start loop fix (2026-11-27): `_runNextOnBoard` now only picks To do cards with no badge. Before, a card that came back Blocked / Needs fix / Not finished went to the end of To do and Auto-start ran it again (endless loop, burning tokens, with one card left). Moving a card by hand clears its badge, so Bernard can re-queue it. Regression test in `test/board/board_test.dart` ("a card that comes back Blocked is not started again"; it hung without the fix). flutter analyze clean, flutter test all passed.
+- Automation ideas (2026-11-27, nothing built, Bernard picks): on_pass/on_fail chaining Dev → QA → Issues → Dev (needs a round-trip cap), app commit after a DONE card via `commitHandoff()`, `file_changed`/`only_changed` + `may_edit` checks via git diff, legal trigger notes (pubspec/assets changed), `return_to_first: on_reset` in `_chooseAgent`, `pause_when.claude_tokens_used`.
 - App icon (2026-11-26): Bernard's table + wizard hat art as `windows/runner/resources/app_icon.ico` (white background made transparent from the corners, cropped, sizes 16-256). Installed and showing on the desktop. Gotcha: `ie4uinit -show` (in install.ps1) wasn't enough; the old icon only went after deleting `%LOCALAPPDATA%\Microsoft\Windows\Explorer\iconcache*.db` and restarting explorer.exe (not put in the script because it closes Explorer windows).
 - Legal prep for public release (2026-11-26). Bernard's strategy: Quest Table free + open source, only the hosted
   Merlin Merge Portal may become a paid subscription. His decisions: MIT licence, copyright "Bernard Judels

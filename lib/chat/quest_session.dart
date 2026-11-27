@@ -448,7 +448,9 @@ class QuestSession extends ChangeNotifier {
     if (!board.autoStart) return;
     final next = board
         .inColumn(BoardColumn.todo)
-        .where((c) => c.badge != TaskCard.queued)
+        // A badged card (Blocked, Needs fix, …) already had its run; picking
+        // it again would loop on it. Moving it by hand clears the badge.
+        .where((c) => c.badge == null)
         .firstOrNull;
     final dev = devRole;
     if (next == null || dev == null) {

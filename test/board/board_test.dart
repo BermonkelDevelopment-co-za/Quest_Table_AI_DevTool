@@ -260,6 +260,28 @@ void main() {
       expect(board.autoStart, isFalse);
     });
 
+    test('a card that comes back Blocked is not started again', () async {
+      var runs = 0;
+      final starter = FakeStarter((exe, args) {
+        if (args.contains('/usage')) {
+          return FakeProcess.fixture('claude_usage_report.jsonl');
+        }
+        runs++;
+        return _claudeEndingWith('BLOCKED');
+      });
+      final session = makeSession(starter);
+      final board = session.board!;
+      final card = board.add('Task A');
+
+      session.setBoardAutoStart(true);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      expect(runs, 1);
+      expect(card.column, BoardColumn.todo);
+      expect(card.badge, 'Blocked');
+      expect(board.autoStart, isFalse);
+    });
+
     test('turning it off while a quest runs stops it starting the next card '
         'once that one finishes', () async {
       final running = FakeProcess(runUntilKilled: true);
