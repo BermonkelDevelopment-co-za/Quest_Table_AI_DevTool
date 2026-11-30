@@ -8,6 +8,7 @@ import '../chat/chat_item.dart';
 import '../chat/quest_session.dart';
 import '../theme/app_theme.dart';
 import 'round_table.dart';
+import 'round_table_voice.dart';
 
 /// Opens the Round Table for the current project (or an empty temp folder when no
 /// project is open: a meeting about pure ideas).
@@ -36,12 +37,19 @@ Future<void> openRoundTable(BuildContext context, QuestSession session) async {
 }
 
 /// The meeting room: three seats round a table, the transcript on the right
-/// and a message box at the bottom. Owns [table] and disposes it.
+/// and a message box at the bottom. Owns [table] and disposes it. The
+/// meeting is read out loud with [speech] (Windows voices by default).
 class RoundTableScreen extends StatefulWidget {
-  const RoundTableScreen({required this.table, this.projectName, super.key});
+  const RoundTableScreen({
+    required this.table,
+    this.projectName,
+    this.speech,
+    super.key,
+  });
 
   final RoundTable table;
   final String? projectName;
+  final Speech? speech;
 
   @override
   State<RoundTableScreen> createState() => _RoundTableScreenState();
@@ -51,17 +59,37 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
 
+  late final RoundTableVoices _voices;
+
   RoundTable get table => widget.table;
 
   @override
   void initState() {
     super.initState();
     table.addListener(_scrollDown);
+    _voices = RoundTableVoices(
+      table: table,
+      speech: widget.speech ?? WindowsSpeech(),
+    );
+    // App-wide, so Esc works while the message box is locked (no focus).
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        _voices.speaking == null) {
+      return false;
+    }
+    _voices.skip();
+    return true;
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
     table.removeListener(_scrollDown);
+    _voices.dispose();
     table.dispose();
     _input.dispose();
     _scroll.dispose();
@@ -78,6 +106,7 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     final text = _input.text;
     if (text.trim().isEmpty || table.busy || table.ended) return;
     _input.clear();
+    _voices.interrupt();
     table.say(text);
   }
 
@@ -87,7 +116,7 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     return Scaffold(
       backgroundColor: quest.background,
       body: ListenableBuilder(
-        listenable: table,
+        listenable: Listenable.merge([table, _voices]),
         builder: (context, _) => Column(
           children: [
             _header(context),
@@ -95,7 +124,9 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Center(child: _TableView(table: table)),
+                    child: Center(
+                      child: _TableView(table: table, voices: _voices),
+                    ),
                   ),
                   Container(
                     width: 420,
@@ -129,21 +160,45 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
             onPressed: () => Navigator.of(context).pop(),
           ),
           const SizedBox(width: 4),
-          const Text(
-            'The Round Table',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(
+                    text: 'The Round Table   ',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+                  ),
+                  TextSpan(
+                    text: widget.projectName ?? 'No project',
+                    style: TextStyle(color: quest.muted),
+                  ),
+                ],
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
-          const SizedBox(width: 12),
-          Text(
-            widget.projectName ?? 'No project',
-            style: TextStyle(color: quest.muted),
-          ),
-          const Spacer(),
           Text(
             table.round == 0 ? 'Not started' : 'Round ${table.round}',
             style: TextStyle(color: quest.muted),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Skip this speaker (Esc)',
+            onPressed: _voices.speaking == null ? null : _voices.skip,
+            icon: const Icon(Icons.skip_next),
+          ),
+          IconButton(
+            tooltip: _voices.muted
+                ? 'Turn voices on'
+                : 'Mute voices (text only)',
+            onPressed: () => _voices.setMuted(!_voices.muted),
+            icon: Icon(
+              _voices.muted
+                  ? Icons.volume_off_outlined
+                  : Icons.volume_up_outlined,
+            ),
+          ),
+          const SizedBox(width: 8),
           OutlinedButton.icon(
             onPressed: table.ended ? null : table.end,
             icon: const Icon(Icons.stop_circle_outlined, size: 18),
@@ -195,16 +250,18 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
 }
 
 /// The round table with Merlin at the top and the two agents below. The
-/// seat that spoke last glows; agents still working show a spinning ring.
+/// seat speaking now (or that spoke last) glows; agents still working show
+/// a spinning ring.
 class _TableView extends StatelessWidget {
-  const _TableView({required this.table});
+  const _TableView({required this.table, required this.voices});
 
   final RoundTable table;
+  final RoundTableVoices voices;
 
   @override
   Widget build(BuildContext context) {
     final quest = context.quest;
-    final last = table.turns.lastOrNull;
+    final last = voices.speaking ?? table.turns.lastOrNull;
     const size = 380.0;
     Widget seat(String name, String? avatar, String? label, AgentTool? tool) =>
         _SeatView(

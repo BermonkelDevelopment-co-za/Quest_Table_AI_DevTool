@@ -12,13 +12,39 @@ import '../chat/chat_item.dart';
 
 /// One agent's seat at the table (from config/roundtable.yaml).
 class Seat {
-  const Seat({required this.name, required this.stance, this.avatar});
+  const Seat({
+    required this.name,
+    required this.stance,
+    this.avatar,
+    this.voice = const VoiceStyle(),
+  });
 
   final String name;
+  final VoiceStyle voice;
 
   /// The stance name, e.g. `proposer`; its text is in [RoundTableConfig.stances].
   final String stance;
   final String? avatar;
+}
+
+/// How a seat sounds: a Windows voice name, and SSML prosody `rate` and
+/// `pitch` (e.g. `-15%`, `low`). Empty = the PC's default voice.
+class VoiceStyle {
+  const VoiceStyle({this.voice, this.rate, this.pitch});
+
+  final String? voice;
+  final String? rate;
+  final String? pitch;
+
+  static VoiceStyle parse(Object? yaml) {
+    final map = RoundTableConfig._map(yaml);
+    String? read(String key) => map[key] == null ? null : '${map[key]}';
+    return VoiceStyle(
+      voice: read('voice'),
+      rate: read('rate'),
+      pitch: read('pitch'),
+    );
+  }
 }
 
 /// config/roundtable.yaml.
@@ -31,7 +57,13 @@ class RoundTableConfig {
     this.answerWords = 120,
     this.rebuttalWords = 80,
     this.timeout = const Duration(seconds: 90),
+    this.spokenWords = 40,
+    this.moderatorVoice = const VoiceStyle(),
   });
+
+  /// The length of the short version each agent says out loud.
+  final int spokenWords;
+  final VoiceStyle moderatorVoice;
 
   final Map<AgentTool, Seat> seats;
   final Map<String, String> stances;
@@ -56,6 +88,7 @@ class RoundTableConfig {
             stance:
                 _map(seats[tool.name])['stance'] as String? ??
                 (tool == AgentTool.claude ? 'proposer' : 'challenger'),
+            voice: VoiceStyle.parse(_map(seats[tool.name])['voice']),
           ),
       },
       stances: {
@@ -67,6 +100,8 @@ class RoundTableConfig {
       answerWords: words['answer'] as int? ?? 120,
       rebuttalWords: words['rebuttal'] as int? ?? 80,
       timeout: Duration(seconds: doc['timeout_seconds'] as int? ?? 90),
+      spokenWords: words['spoken'] as int? ?? 40,
+      moderatorVoice: VoiceStyle.parse(_map(doc['moderator'])['voice']),
     );
   }
 
@@ -86,6 +121,7 @@ class Turn {
     required this.text,
     this.tool,
     this.avatar,
+    this.spoken,
   });
 
   /// Who said it: the user ("You"), the moderator, or an agent's seat name.
@@ -97,6 +133,39 @@ class Turn {
   /// Set for agent turns only.
   final AgentTool? tool;
   final String? avatar;
+
+  /// What is read out loud: an agent's short version, the moderator's whole
+  /// line. Null for the user's own turns.
+  final String? spoken;
+
+  /// The voice for this turn, from [config].
+  VoiceStyle voiceIn(RoundTableConfig config) => switch (tool) {
+    final tool? => config.seats[tool]!.voice,
+    null => config.moderatorVoice,
+  };
+}
+
+/// Splits an agent's reply into the transcript text and its `SAY:` line
+/// (the short version to speak). Without a SAY line the first two sentences
+/// are spoken.
+({String text, String spoken}) splitSpoken(String reply) {
+  final say = RegExp(
+    r'^[ \t*_]*SAY[*_]*:[*_ \t]*(.+)$',
+    multiLine: true,
+    caseSensitive: false,
+  ).allMatches(reply).lastOrNull;
+  if (say == null) {
+    final text = reply.trim();
+    final sentences = RegExp(r'[^.!?]+[.!?]*').allMatches(text);
+    return (
+      text: text,
+      spoken: sentences.take(2).map((m) => m[0]!.trim()).join(' '),
+    );
+  }
+  final spoken = say[1]!.replaceAll(RegExp(r'[*_]+$'), '').trim();
+  final text = (reply.substring(0, say.start) + reply.substring(say.end))
+      .trim();
+  return (text: text.isEmpty ? spoken : text, spoken: spoken);
 }
 
 /// Merlin, the moderator: runs blind rounds, rebuttals and direct questions
@@ -247,6 +316,7 @@ class RoundTable extends ChangeNotifier {
       'The user asked ${_name(tool)}, not you. Only if you disagree with '
       '${_name(tool)}, say why in one sentence. Otherwise reply with exactly: '
       'PASS',
+      spokenLine: false,
     );
     if (other.tool != null &&
         RegExp(r'^\W*pass\W*$', caseSensitive: false).hasMatch(other.text)) {
@@ -257,7 +327,12 @@ class RoundTable extends ChangeNotifier {
 
   /// Runs one turn for [tool]. Returns the agent's turn, or a moderator
   /// turn (no [Turn.tool]) when it couldn't answer in time.
-  Future<Turn> _ask(AgentTool tool, TurnPhase phase, String instruction) async {
+  Future<Turn> _ask(
+    AgentTool tool,
+    TurnPhase phase,
+    String instruction, {
+    bool spokenLine = true,
+  }) async {
     final name = _name(tool);
     final executable = switch (tool) {
       AgentTool.claude => _locator.claude(),
@@ -271,7 +346,15 @@ class RoundTable extends ChangeNotifier {
     final resume = _sessions[tool];
     // Built now, before any answer of this round is added: that keeps the
     // blind round blind.
-    final prompt = promptFor(tool, instruction, resuming: resume != null);
+    final prompt = promptFor(
+      tool,
+      spokenLine
+          ? '$instruction\nThen add one last line starting with "SAY:": the '
+                'same answer as you would say it out loud in a meeting, in '
+                'under ${config.spokenWords} words.'
+          : instruction,
+      resuming: resume != null,
+    );
     _seen[tool] = turns.length;
     final settings = _settings(tool);
     final command = AgentCommand.meeting(
@@ -327,11 +410,15 @@ class RoundTable extends ChangeNotifier {
       );
     }
     if (finished.sessionId case final id?) _sessions[tool] = id;
+    final reply = spokenLine
+        ? splitSpoken(finished.text)
+        : (text: finished.text.trim(), spoken: finished.text.trim());
     return Turn(
       name: name,
       phase: phase,
       round: round,
-      text: finished.text.trim(),
+      text: reply.text,
+      spoken: reply.spoken,
       tool: tool,
       avatar: config.seats[tool]!.avatar,
     );
@@ -399,6 +486,7 @@ class RoundTable extends ChangeNotifier {
     round: round,
     text: text,
     avatar: moderatorAvatar,
+    spoken: text,
   );
 
   void _say(String text) => _add(_moderatorTurn(text));

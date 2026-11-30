@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/chat/chat_item.dart';
 import 'package:quest_table/roundtable/round_table.dart';
 import 'package:quest_table/roundtable/round_table_screen.dart';
+import 'package:quest_table/roundtable/round_table_voice.dart';
 import 'package:quest_table/theme/app_theme.dart';
 
 import '../support/fake_process.dart';
@@ -242,6 +245,7 @@ void main() {
   });
 
   testWidgets('the screen shows the seats and a full round', (tester) async {
+    final speech = FakeSpeech();
     final table = _table(
       _starter(
         clyde: ['Clyde plan', 'Clyde rebuts'],
@@ -251,7 +255,11 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: buildQuestTheme(Brightness.light),
-        home: RoundTableScreen(table: table, projectName: 'demo'),
+        home: RoundTableScreen(
+          table: table,
+          projectName: 'demo',
+          speech: speech,
+        ),
       ),
     );
     expect(find.text('Merlin'), findsWidgets);
@@ -264,5 +272,161 @@ void main() {
     await tester.pump();
     expect(find.text('Codey rebuts'), findsOneWidget);
     expect(find.text('Round 1'), findsOneWidget);
+    // Read out loud in transcript order; the user's own turn is not.
+    expect(speech.said.map((s) => s.$1), contains('Codey rebuts'));
+    expect(speech.said.map((s) => s.$1), isNot(contains('Dark mode?')));
   });
+
+  testWidgets('Esc skips the speaker even with the message box locked', (
+    tester,
+  ) async {
+    final speech = FakeSpeech(manual: true);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildQuestTheme(Brightness.light),
+        home: RoundTableScreen(
+          table: _table(_starter(clyde: [], codey: [])),
+          speech: speech,
+        ),
+      ),
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(speech.stops, 1);
+    await tester.pumpWidget(const SizedBox()); // disposes the screen
+  });
+
+  group('spoken short version', () {
+    test('the SAY line is spoken and left out of the transcript', () {
+      final reply = splitSpoken(
+        'Use SQLite first.\nIt is fast and offline.\n\nSAY: Start local.',
+      );
+      expect(reply.text, 'Use SQLite first.\nIt is fast and offline.');
+      expect(reply.spoken, 'Start local.');
+      expect(splitSpoken('Long.\n**SAY:** Short.**').spoken, 'Short.');
+    });
+
+    test('without a SAY line the first two sentences are spoken', () {
+      final reply = splitSpoken('One. Two! Three? Four.');
+      expect(reply.text, 'One. Two! Three? Four.');
+      expect(reply.spoken, 'One. Two!');
+    });
+
+    test(
+      'agents are asked for a SAY line, a turn keeps both versions',
+      () async {
+        final starter = _starter(
+          clyde: ['Full plan.\nSAY: Short plan.', 'b'],
+          codey: ['c', 'd'],
+        );
+        final table = _table(starter);
+        await table.say('topic');
+        expect(_prompt(starter.started.first), contains('"SAY:"'));
+        final clyde = table.turns.firstWhere((t) => t.tool == AgentTool.claude);
+        expect(clyde.text, 'Full plan.');
+        expect(clyde.spoken, 'Short plan.');
+      },
+    );
+
+    test('the one-line disagreement has no SAY line', () async {
+      final starter = _starter(clyde: ['PASS'], codey: ['Fast.']);
+      await _table(starter).say('Codey, speed?');
+      expect(_prompt(starter.started[1]), isNot(contains('"SAY:"')));
+    });
+  });
+
+  test('SSML escapes the text and sets voice, rate and pitch', () {
+    final ssml = ssmlFor(
+      'Tom & <Jerry>',
+      const VoiceStyle(voice: 'Microsoft Zira Desktop', rate: '+10%'),
+    );
+    expect(ssml, contains('<voice name="Microsoft Zira Desktop">'));
+    expect(ssml, contains('<prosody rate="+10%">'));
+    expect(ssml, contains('Tom &amp; &lt;Jerry&gt;'));
+    expect(ssml, isNot(contains('pitch=')));
+  });
+
+  test('the config gives each seat and Merlin a voice', () {
+    expect(_config.seats[AgentTool.codex]!.voice.voice, contains('Zira'));
+    expect(_config.moderatorVoice.pitch, 'x-low');
+    expect(_config.spokenWords, 40);
+  });
+
+  group('voices', () {
+    test('one at a time, in transcript order, each in its own voice', () async {
+      final speech = FakeSpeech();
+      final table = _table(
+        _starter(clyde: ['A.\nSAY: a', 'B'], codey: ['C.\nSAY: c', 'D']),
+      );
+      final voices = RoundTableVoices(table: table, speech: speech);
+      addTearDown(voices.dispose);
+      await table.say('topic');
+      await pumpEventQueue();
+      expect(speech.said.map((s) => s.$1).toList(), [
+        startsWith('Welcome'),
+        startsWith('Round 1'),
+        'a',
+        'c',
+        'B',
+        'D',
+        startsWith('Another round'),
+      ]);
+      expect(speech.said[2].$2.voice, contains('David'));
+      expect(speech.said[3].$2.voice, contains('Zira'));
+      expect(speech.maxAtOnce, 1);
+    });
+
+    test('mute drops the queue; interrupt stops the current line', () async {
+      final speech = FakeSpeech(manual: true);
+      final table = _table(_starter(clyde: ['a', 'b'], codey: ['c', 'd']));
+      final voices = RoundTableVoices(table: table, speech: speech);
+      addTearDown(voices.dispose);
+      expect(voices.speaking?.text, startsWith('Welcome'));
+      voices.interrupt();
+      await pumpEventQueue();
+      expect(speech.stops, 1);
+      expect(voices.speaking, isNull);
+
+      voices.setMuted(true);
+      speech.manual = false;
+      await table.say('topic');
+      await pumpEventQueue();
+      expect(speech.said, hasLength(1)); // only the cut-off welcome
+      voices.setMuted(false);
+      expect(voices.muted, isFalse);
+    });
+  });
+}
+
+/// Records what would be said. [manual]: each line lasts until [stop].
+class FakeSpeech implements Speech {
+  FakeSpeech({this.manual = false});
+
+  bool manual;
+  final said = <(String, VoiceStyle)>[];
+  int stops = 0;
+  int maxAtOnce = 0;
+  int _now = 0;
+  Completer<void>? _current;
+
+  @override
+  Future<void> speak(String text, VoiceStyle style) async {
+    said.add((text, style));
+    _now++;
+    if (_now > maxAtOnce) maxAtOnce = _now;
+    if (manual) {
+      _current = Completer<void>();
+      await _current!.future;
+    } else {
+      await Future<void>.delayed(Duration.zero);
+    }
+    _now--;
+  }
+
+  @override
+  void stop() {
+    stops++;
+    _current?.complete();
+    _current = null;
+  }
 }

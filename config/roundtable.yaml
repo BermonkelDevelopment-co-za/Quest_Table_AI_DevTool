@@ -6,10 +6,18 @@ seats:
     name: Clyde
     avatar: assets/avatars/clyde.webp
     stance: proposer
+    # Warm, measured.
+    voice: {voice: Microsoft David Desktop, rate: "-5%", pitch: medium}
   codex:
     name: Codey
     avatar: assets/avatars/codey.webp
     stance: challenger
+    # Quick, punchy.
+    voice: {voice: Microsoft Zira Desktop, rate: "+10%", pitch: medium}
+
+# Merlin's voice: older, calm, slower.
+moderator:
+  voice: {voice: Microsoft David Desktop, rate: "-15%", pitch: x-low}
 
 # true: the stances swap every round, so neither agent is always the critic.
 swap_stances: true
@@ -20,11 +28,17 @@ stances:
   proposer: Put forward the best plan you can think of and say why.
   challenger: Find the holes, risks and simpler options in the idea.
 
+# Voices are Windows' own (Settings > Time & language > Speech). Any installed
+# voice name works; a missing one falls back to the default voice. rate and
+# pitch are SSML prosody values, e.g. "-15%", "+10%", x-low, low, medium, high.
+
 # Meetings are short and spoken: low effort and short answers by default.
 effort: low
 words:
   answer: 120
   rebuttal: 80
+  # The short version each agent says out loud (the chat keeps the full answer).
+  spoken: 40
 
 # An agent that takes longer than this is skipped for that turn.
 timeout_seconds: 90
