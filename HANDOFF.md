@@ -11,8 +11,11 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   orchestrator), `round_table_screen.dart`, `config/roundtable.yaml`, `AgentCommand.meeting` in `agent_run.dart`
   (read-only, no STATUS reminder, effort from the yaml = low), `QuestSession.locator` getter.
   Tests: `test/roundtable/round_table_test.dart` (11, fake processes). flutter analyze clean, flutter test 266 passed.
-  NOT run with real agents yet, so the spec's done-check ("two answers + one rebuttal each in under 60 s") is
-  unmeasured, and the screen was not looked at in the real app (only a widget test).
+  REAL RUN 2026-11-30 (`QT_ROUNDTABLE=1 flutter test test/real/real_round_table_test.dart`, almost empty temp
+  folder, low effort): PASSED the done-check, 48.5 s total. Both blind answers in 26.4 s (Clyde was the slower
+  one), both rebuttals at 48.5 s. Codex `exec resume` with the read-only `-c` works. The answers really did
+  disagree. On a big project the first turn will likely be slower (agents may read files). The screen was not
+  looked at in the real app (only a widget test).
   Left out on purpose (spec lists them outside Phase 1 or as later): usage bars and timer in the meeting header,
   saving meetings to Quest history, per-meeting effort setting, a project picker inside the Round Table.
 - QA check (2026-11-27, Bernard asked): new "QA check" switch in the board header (left of Auto-start, saved in the board JSON as `qaCheck`). While on, a board card follows the roles' `on_pass` / `on_fail` (now parsed: `RoleConfig.onPass/onFail`, `finish` = none; `developer.yaml` on_pass is now `QA Engineer`): Developer DONE (after its checks) → QA Engineer (order.first, so Bugsy on Codex) with "<dev> finished the task below. Check it (start from git diff)"; QA NEEDS_FIX → back to the Developer (the card's agent) with QA's last reply as the report; then QA retests. Cap `QuestSession.maxChainRuns` = 3 extra runs per card (odd, so it ends on QA). Code: `QuestSession._followRoles` called from `startCard`. Tests: `test/board/qa_check_test.dart` (6). flutter analyze clean, flutter test 255 passed. NOT tried with real agents and not checked visually in the app. Known limits: QA's ISSUE: lines still go to the Issues column even when the chain then fixes them (Bernard clears them by hand); the chain only runs for board cards, not chat messages; after the chain the prompt bar is left on the QA role.
@@ -132,9 +135,8 @@ Quest Table's side is built and committed (`ffedc0b`): `lib/cloud/cloud.dart`, `
 Bernard said he'll do the database setup himself shortly; the next agent picks up from "Next steps" 1-4.
 
 ## Next steps (numbered, specific)
-0. ROUND TABLE: (a) one real meeting on a small project to measure the 60 s target and check that Codex
-   `exec resume` accepts `-c sandbox_mode=...` + `--json` the way `AgentCommand.meeting` passes them; (b) look at
-   the screen in the app; (c) then Phase 2 (local TTS per seat, speaker queue, skip, mute).
+0. ROUND TABLE: (a) look at the screen in the real app; (b) then Phase 2 (local TTS per seat, speaker queue,
+   skip, mute). The spec's 8 s first-voice target will need streaming: blind answers took ~26 s to arrive whole.
 1. SUPABASE DATABASE (Bernard does a-d in the Supabase dashboard; ask him whether it's done before testing):
    a. DONE 2026-11-17: Bernard ran `docs/supabase/merlin_portal.sql` in the SQL Editor ("Success").
       Creates `public.board_cards` (+ RLS: users only see own rows, updated_at trigger) and the private
