@@ -7,17 +7,17 @@ seats:
     avatar: assets/avatars/clyde.webp
     stance: proposer
     # Warm, measured.
-    voice: {voice: Microsoft David Desktop, rate: "-5%", pitch: medium}
+    voice: {piper: en_US-john-medium, voice: Microsoft David Desktop, rate: "-5%"}
   codex:
     name: Codey
     avatar: assets/avatars/codey.webp
     stance: challenger
     # Quick, punchy.
-    voice: {voice: Microsoft Zira Desktop, rate: "+10%", pitch: medium}
+    voice: {piper: en_US-bryce-medium, length_scale: 0.9, voice: Microsoft Zira Desktop, rate: "+10%"}
 
 # Merlin's voice: older, calm, slower.
 moderator:
-  voice: {voice: Microsoft David Desktop, rate: "-15%", pitch: x-low}
+  voice: {piper: en_US-norman-medium, length_scale: 1.15, voice: Microsoft David Desktop, rate: "-15%", pitch: x-low}
 
 # true: the stances swap every round, so neither agent is always the critic.
 swap_stances: true
@@ -28,9 +28,11 @@ stances:
   proposer: Put forward the best plan you can think of and say why.
   challenger: Find the holes, risks and simpler options in the idea.
 
-# Voices are Windows' own (Settings > Time & language > Speech). Any installed
-# voice name works; a missing one falls back to the default voice. rate and
-# pitch are SSML prosody values, e.g. "-15%", "+10%", x-low, low, medium, high.
+# Voices: `piper` is a Piper voice (local neural voices; install them with
+# tool\install_piper.ps1), `length_scale` its speed (above 1 = slower).
+# Without Piper, `voice` is used: a Windows voice (Settings > Time & language >
+# Speech; a missing one falls back to the default voice) with SSML prosody
+# `rate` and `pitch`, e.g. "-15%", "+10%", x-low, low, medium, high.
 
 # Meetings are short and spoken: low effort and short answers by default.
 effort: low

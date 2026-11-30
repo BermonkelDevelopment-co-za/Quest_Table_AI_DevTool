@@ -1,10 +1,33 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-30 (Round Table Phase 1: text meeting)
+Last updated by: Claude Code — 2026-11-30 (Round Table voices: Piper, spoken short version, chat keeps text)
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- ROUND TABLE VOICES (2026-11-30, Bernard asked: "agents have voices to talk the compressed version and keep the
+  chat in text", then "these voices suck" about Windows' David/Zira, then "lets try piper"):
+  * Short spoken version: answers, rebuttals and direct answers end with a `SAY:` line (under `words.spoken` = 40
+    words); `splitSpoken` (round_table.dart) removes it from the transcript and stores it as `Turn.spoken` (no SAY
+    line → first two sentences). The one-line "disagree or PASS" reply is spoken as is. Merlin's lines are spoken in
+    full; the user's never.
+  * `lib/roundtable/round_table_voice.dart`: `Speech` (speak/stop/prepare/dispose), `PiperSpeech` (default),
+    `WindowsSpeech` (fallback), `ssmlFor`, `RoundTableVoices` (one line at a time in transcript order, prepares the
+    next lines ahead, `skip`, `setMuted` drops the queue, `interrupt` when the user sends).
+  * Piper: `tool/install_piper.ps1` downloads the last MIT release of github.com/rhasspy/piper (2023.11.14-2, repo
+    archived; successor piper1-gpl is GPL + Python) and voices into `%LOCALAPPDATA%\QuestTable\piper` (~219 MB on
+    Bernard's PC incl. two unused voices that were deleted). Voices (all public-domain data): Merlin
+    en_US-norman-medium (length_scale 1.15), Clyde en_US-john-medium, Codey en_US-bryce-medium (0.9). Also usable:
+    en_US-kristin-medium. NOT usable with this Piper: joe, mike, cori, northern_english_male, sam (newer phoneme
+    format: '"aI" is not a single codepoint'). NOT allowed (non-commercial data): ryan, hfc_*; unclear: amy, alan.
+    Rendering takes ~3 s per line (mostly loading the 63 MB voice), hidden by preparing ahead except for the first.
+  * Checked in the real app: opening the Round Table made Piper render Merlin's welcome (0.wav) and the player run.
+    Bernard listened: the Windows voices were bad, Piper (Merlin's welcome, Norman) "sounded right" (2026-11-30). Clyde's and Codey's Piper voices not heard yet.
+    A full round with Piper not run in the app (the Windows-voice version was: glow followed the speaker, no SAY lines
+    in the chat, skip button worked, mute toggled). Esc-to-skip fixed with an app-wide key handler, widget-tested only.
+  * Tests: 23 in test/roundtable (fake speech), full suite passes, analyze clean.
+  * Not done: Piper for other users (they must run the install script; no in-app download yet), voice licence notes
+    in docs/legal, sentence-level streaming (first voice still waits for the whole answer, ~26 s).
 - ROUND TABLE PHASE 1 (2026-11-30, Bernard asked; spec = "The Round Table — Voice Council Feature Spec.docx" in his
   Downloads): text meeting room. People icon in the chat header (hidden in the web preview) opens `RoundTableScreen`
   for the open project (or a temp folder with none). Code: `lib/roundtable/round_table.dart` (config + Merlin's
@@ -138,8 +161,8 @@ Quest Table's side is built and committed (`ffedc0b`): `lib/cloud/cloud.dart`, `
 Bernard said he'll do the database setup himself shortly; the next agent picks up from "Next steps" 1-4.
 
 ## Next steps (numbered, specific)
-0. ROUND TABLE: Phase 2 (local TTS per seat, speaker queue,
-   skip, mute). The spec's 8 s first-voice target will need streaming: blind answers took ~26 s to arrive whole.
+0. ROUND TABLE: Bernard listens to the Piper voices and picks/tunes them in config/roundtable.yaml; add the
+   voice licences to docs/legal; then Phase 3 (push-to-talk + local STT, barge-in, name detection). The spec's 8 s first-voice target will need streaming: blind answers took ~26 s to arrive whole.
 1. SUPABASE DATABASE (Bernard does a-d in the Supabase dashboard; ask him whether it's done before testing):
    a. DONE 2026-11-17: Bernard ran `docs/supabase/merlin_portal.sql` in the SQL Editor ("Success").
       Creates `public.board_cards` (+ RLS: users only see own rows, updated_at trigger) and the private

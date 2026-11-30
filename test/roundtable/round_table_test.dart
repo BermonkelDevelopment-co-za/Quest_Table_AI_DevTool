@@ -346,6 +346,36 @@ void main() {
     expect(ssml, isNot(contains('pitch=')));
   });
 
+  test('the config gives each seat a Piper voice', () {
+    expect(_config.seats[AgentTool.claude]!.voice.piper, 'en_US-john-medium');
+    expect(_config.moderatorVoice.lengthScale, 1.15);
+  });
+
+  test('without Piper installed, lines go to the fallback voice', () async {
+    final fallback = FakeSpeech();
+    final speech = PiperSpeech(root: '/no/such/folder', fallback: fallback);
+    speech.prepare('hi', _config.moderatorVoice);
+    await speech.speak('hello', _config.moderatorVoice);
+    expect(fallback.said.single.$1, 'hello');
+    speech.stop();
+    expect(fallback.stops, 1);
+  });
+
+  test('upcoming lines are prepared while one is playing', () async {
+    final speech = FakeSpeech(manual: true);
+    final table = _table(_starter(clyde: ['a', 'b'], codey: ['c', 'd']));
+    final voices = RoundTableVoices(table: table, speech: speech);
+    addTearDown(voices.dispose);
+    final done = table.say('topic');
+    await pumpEventQueue();
+    // The welcome is still playing; the round's lines are already rendering.
+    expect(voices.speaking?.text, startsWith('Welcome'));
+    expect(speech.prepared, containsAll(['a', 'c', 'b', 'd']));
+    speech.manual = false;
+    voices.skip();
+    await done;
+  });
+
   test('the config gives each seat and Merlin a voice', () {
     expect(_config.seats[AgentTool.codex]!.voice.voice, contains('Zira'));
     expect(_config.moderatorVoice.pitch, 'x-low');
@@ -399,7 +429,7 @@ void main() {
 }
 
 /// Records what would be said. [manual]: each line lasts until [stop].
-class FakeSpeech implements Speech {
+class FakeSpeech extends Speech {
   FakeSpeech({this.manual = false});
 
   bool manual;
@@ -422,6 +452,11 @@ class FakeSpeech implements Speech {
     }
     _now--;
   }
+
+  final prepared = <String>[];
+
+  @override
+  void prepare(String text, VoiceStyle style) => prepared.add(text);
 
   @override
   void stop() {

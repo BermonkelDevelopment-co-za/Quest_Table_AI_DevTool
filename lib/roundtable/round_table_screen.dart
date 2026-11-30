@@ -38,7 +38,7 @@ Future<void> openRoundTable(BuildContext context, QuestSession session) async {
 
 /// The meeting room: three seats round a table, the transcript on the right
 /// and a message box at the bottom. Owns [table] and disposes it. The
-/// meeting is read out loud with [speech] (Windows voices by default).
+/// meeting is read out loud with [speech] (Piper, else Windows voices).
 class RoundTableScreen extends StatefulWidget {
   const RoundTableScreen({
     required this.table,
@@ -69,7 +69,7 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     table.addListener(_scrollDown);
     _voices = RoundTableVoices(
       table: table,
-      speech: widget.speech ?? WindowsSpeech(),
+      speech: widget.speech ?? PiperSpeech(root: PiperSpeech.defaultRoot()),
     );
     // App-wide, so Esc works while the message box is locked (no focus).
     HardwareKeyboard.instance.addHandler(_onKey);

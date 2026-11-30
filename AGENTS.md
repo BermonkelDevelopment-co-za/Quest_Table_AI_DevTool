@@ -16,7 +16,7 @@ sidebar that slides in from the left (projects, their quests, recents). The Code
 character, role, access level (read only / approve for me / full access) and each tool's model and effort.
 A terminal panel (Ctrl+`) slides up from the bottom with tabs of real PowerShell sessions in the project.
 After DONE the app runs the role's `done_when` commands and retries on failure. Settings are saved in
-`%LOCALAPPDATA%\QuestTable\settings.json`. Not built yet: committing from the app, the Legal Advisor's triggers, Round Table phases 2-4 (voice out, voice in, minutes to quests).
+`%LOCALAPPDATA%\QuestTable\settings.json`. Not built yet: committing from the app, the Legal Advisor's triggers, Round Table phases 3-4 (voice in, minutes to quests).
 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
@@ -125,7 +125,13 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   built before either answers), one rebuttal each, direct address ("Codey, …"; the other may add one line or PASS),
   "end meeting", 90 s per-agent timeout, speaking order and stances swap each round. Runs are read-only via
   `AgentCommand.meeting` (Claude Read/Glob/Grep, Codex read-only sandbox), one resumed session per agent per meeting.
-  `round_table_screen.dart`: three seats, transcript, message box. Not saved anywhere yet; no voice yet.
+  `round_table_screen.dart`: three seats, transcript, message box, skip (Esc, app-wide key handler) and mute.
+  Voices (phase 2): agents end each answer with a `SAY:` line (`splitSpoken`; fallback = first two sentences); the
+  transcript keeps the full text. `round_table_voice.dart`: `RoundTableVoices` reads the SAY lines (and Merlin's
+  lines) one at a time and prepares the next lines ahead; `PiperSpeech` (Piper neural voices from
+  `%LOCALAPPDATA%\QuestTable\piper`, installed by `tool/install_piper.ps1`: piper.exe renders a WAV, Windows
+  PowerShell's SoundPlayer plays it) falls back to `WindowsSpeech` (System.Speech + SSML) for seats without an
+  installed Piper voice. Voices per seat in `config/roundtable.yaml`. Not saved anywhere yet.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),

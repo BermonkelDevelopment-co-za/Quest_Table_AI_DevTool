@@ -27,14 +27,27 @@ class Seat {
   final String? avatar;
 }
 
-/// How a seat sounds: a Windows voice name, and SSML prosody `rate` and
-/// `pitch` (e.g. `-15%`, `low`). Empty = the PC's default voice.
+/// How a seat sounds: a Piper voice (used when it's installed) and a
+/// Windows voice as the fallback, with SSML prosody `rate` and `pitch`
+/// (e.g. `-15%`, `low`). Empty = the PC's default voice.
 class VoiceStyle {
-  const VoiceStyle({this.voice, this.rate, this.pitch});
+  const VoiceStyle({
+    this.voice,
+    this.rate,
+    this.pitch,
+    this.piper,
+    this.lengthScale,
+  });
 
   final String? voice;
   final String? rate;
   final String? pitch;
+
+  /// A Piper voice id, e.g. `en_US-john-medium`.
+  final String? piper;
+
+  /// Piper's speed: above 1 is slower, below 1 quicker.
+  final double? lengthScale;
 
   static VoiceStyle parse(Object? yaml) {
     final map = RoundTableConfig._map(yaml);
@@ -43,6 +56,8 @@ class VoiceStyle {
       voice: read('voice'),
       rate: read('rate'),
       pitch: read('pitch'),
+      piper: read('piper'),
+      lengthScale: (map['length_scale'] as num?)?.toDouble(),
     );
   }
 }
