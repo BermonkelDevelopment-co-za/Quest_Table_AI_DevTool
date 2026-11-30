@@ -18,6 +18,35 @@ seats:
 # Merlin's voice: older, calm, slower.
 moderator:
   voice: {piper: en_US-norman-medium, length_scale: 1.15, voice: Microsoft David Desktop, rate: "-15%", pitch: x-low}
+  # What Merlin says, a random variant each time. Placeholders: {claude} and
+  # {codex} (seat names), {first} {second} {first_stance} {second_stance} {n}
+  # (round number), {rounds} ("round" or "rounds"), {name} (an agent), {tool}
+  # (Claude or Codex), {seconds}, {error}. Keep {error} in the error lines.
+  lines:
+    welcome:
+      - "Hark! The Round Table is summoned and the candles are lit. Speak thy quandary, traveller, or call upon {claude} or {codex} by name to seek one counsel alone."
+      - "Ah, a visitor! Pull up a chair, the table is warm. What riddle brings you here? Name {claude} or {codex} if you'd rather consult just one of my apprentices."
+    round_start:
+      - "Let round {n} begin! {first}, our {first_stance}, speaks first, then {second}, our {second_stance}. Choose your words wisely, apprentices."
+      - "Round {n}, and the hourglass turns. {first} speaks first as {first_stance}; {second}, sharpen thy wand, for thou art {second_stance}."
+    another_round:
+      - "The spell is cast, yet the scroll is not sealed. Shall we conjure another round, or wouldst thou put a question to one apprentice alone?"
+      - "Well, that stirred the cauldron! Another round, a new direction, or shall I fetch just one of them for you?"
+    timeout:
+      - "{name} is lost in the mists of thought. The sands have run out, so we press on without that answer."
+      - "{name} still stares into the crystal ball. We shan't wait for the fog to clear. Onwards!"
+    failed:
+      - "Alas, {name}'s spell has fizzled: {error}"
+      - "Hmm, {name}'s wand misfired. The runes read: {error}"
+    not_installed:
+      - "{name}'s chair stands empty. No {tool} dwells upon this machine."
+      - "{name} hasn't been summoned to this realm. Install {tool} and I shall send a raven."
+    cant_start:
+      - "The summoning circle failed for {name}: {error}"
+      - "I called for {name}, but the portal wouldn't open: {error}"
+    end:
+      - "And so the council closes after {n} {rounds}. May your code compile and your bugs be few. Fare thee well, apprentices."
+      - "That's {n} {rounds}, and the candles burn low. Go forth and build, and mind the dragons in production."
 
 # true: the stances swap every round, so neither agent is always the critic.
 swap_stances: true

@@ -76,7 +76,34 @@ class RoundTableConfig {
     this.spokenWords = 40,
     this.moderatorVoice = const VoiceStyle(),
     this.disagreeOpeners = const [],
+    this.moderatorLines = const {},
   });
+
+  /// Merlin's lines by key (`moderator.lines` in the yaml), each with one or
+  /// more variants picked at random. Missing keys use [defaultModeratorLines].
+  final Map<String, List<String>> moderatorLines;
+
+  /// Plain lines, used when the yaml has none for a key. Placeholders:
+  /// {claude} {codex} (seat names), {first} {second} {first_stance}
+  /// {second_stance} {n} {rounds} {name} {tool} {seconds} {error}.
+  static const defaultModeratorLines = {
+    'welcome':
+        'Welcome to the Round Table. What shall we talk about? Start with '
+        '{claude} or {codex} to ask one of them directly.',
+    'round_start':
+        'Round {n}: {first} ({first_stance}) first, then {second} '
+        '({second_stance}).',
+    'another_round':
+        'Another round? Reply, redirect, or start with a name to ask one of '
+        'them directly.',
+    'timeout':
+        '{name} took longer than {seconds} seconds, so we go on without that '
+        'answer.',
+    'failed': "{name} couldn't answer: {error}",
+    'not_installed': "{name} isn't here: {tool} isn't installed on this PC.",
+    'cant_start': "Couldn't start {name}: {error}",
+    'end': 'That ends the meeting after {n} {rounds}. Thank you both.',
+  };
 
   /// Said first, one picked at random, when an agent disagrees with the
   /// other (voice only; the transcript keeps the agent's own words).
@@ -123,6 +150,16 @@ class RoundTableConfig {
       timeout: Duration(seconds: doc['timeout_seconds'] as int? ?? 90),
       spokenWords: words['spoken'] as int? ?? 40,
       moderatorVoice: VoiceStyle.parse(_map(doc['moderator'])['voice']),
+      moderatorLines: {
+        for (final MapEntry(:key, :value) in _map(
+          _map(doc['moderator'])['lines'],
+        ).entries)
+          // A list of variants, or one line on its own.
+          key: [
+            for (final line in value is List ? value : [value])
+              if (line != null && '$line'.trim().isNotEmpty) '$line'.trim(),
+          ],
+      },
       disagreeOpeners: [
         if (doc['disagree_openers'] case final List<Object?> lines)
           for (final line in lines)
@@ -210,11 +247,7 @@ class RoundTable extends ChangeNotifier {
   }) : _locator = locator ?? ToolLocator(),
        _settings = settings ?? ((_) => const AgentSettings()),
        _random = random ?? Random() {
-    _say(
-      'Welcome to the Round Table. What shall we talk about? '
-      'Start with ${_name(AgentTool.claude)} or ${_name(AgentTool.codex)} '
-      'to ask one of them directly.',
-    );
+    _say(line('welcome'));
   }
 
   final RoundTableConfig config;
@@ -280,10 +313,7 @@ class RoundTable extends ChangeNotifier {
         await _round();
       }
       if (!ended) {
-        _say(
-          'Another round? Reply, redirect, or start with a name to ask one '
-          'of them directly.',
-        );
+        _say(line('another_round'));
       }
     } finally {
       _busy = false;
@@ -308,8 +338,12 @@ class RoundTable extends ChangeNotifier {
     final first = firstSpeaker;
     final second = first.other;
     _say(
-      'Round $round: ${_name(first)} (${stanceOf(first)}) first, then '
-      '${_name(second)} (${stanceOf(second)}).',
+      line('round_start', {
+        'first': _name(first),
+        'second': _name(second),
+        'first_stance': stanceOf(first),
+        'second_stance': stanceOf(second),
+      }),
     );
     final answer = 'Answer the user in under ${config.answerWords} words.';
     final a = _ask(first, TurnPhase.blind, answer);
@@ -374,7 +408,7 @@ class RoundTable extends ChangeNotifier {
     };
     if (executable == null) {
       return _moderatorTurn(
-        "$name isn't here: ${tool.label} isn't installed on this PC.",
+        line('not_installed', {'name': name, 'tool': tool.label}),
       );
     }
     final resume = _sessions[tool];
@@ -421,7 +455,9 @@ class RoundTable extends ChangeNotifier {
         if (event is RunFinished) done = event;
       }
     } on ProcessException catch (error) {
-      return _moderatorTurn("Couldn't start $name: ${error.message}");
+      return _moderatorTurn(
+        line('cant_start', {'name': name, 'error': error.message}),
+      );
     } finally {
       timer?.cancel();
       _runs.remove(tool);
@@ -431,8 +467,10 @@ class RoundTable extends ChangeNotifier {
 
     if (timedOut) {
       return _moderatorTurn(
-        '$name took longer than ${config.timeout.inSeconds} seconds, so we '
-        'go on without that answer.',
+        line('timeout', {
+          'name': name,
+          'seconds': '${config.timeout.inSeconds}',
+        }),
       );
     }
     final finished = done;
@@ -440,7 +478,7 @@ class RoundTable extends ChangeNotifier {
       // A broken session shouldn't break every later turn.
       _sessions.remove(tool);
       return _moderatorTurn(
-        "$name couldn't answer: ${finished?.text ?? 'no reply'}",
+        line('failed', {'name': name, 'error': finished?.text ?? 'no reply'}),
       );
     }
     if (finished.sessionId case final id?) _sessions[tool] = id;
@@ -516,10 +554,7 @@ class RoundTable extends ChangeNotifier {
   /// Ends the meeting and stops any agent still working.
   void end() {
     if (ended) return;
-    _say(
-      'That ends the meeting after $round '
-      '${round == 1 ? 'round' : 'rounds'}. Thank you both.',
-    );
+    _say(line('end', {'rounds': round == 1 ? 'round' : 'rounds'}));
     ended = true;
     for (final run in _runs.values.toList()) {
       run.stop();
@@ -528,6 +563,27 @@ class RoundTable extends ChangeNotifier {
   }
 
   String _name(AgentTool tool) => config.seats[tool]!.name;
+
+  /// One of Merlin's lines for [key]: a random variant from the yaml (or the
+  /// plain default), placeholders filled in. Values are put in as they are,
+  /// so braces in an error message are never read as placeholders.
+  @visibleForTesting
+  String line(String key, [Map<String, String> values = const {}]) {
+    final variants = config.moderatorLines[key];
+    final template = variants == null || variants.isEmpty
+        ? RoundTableConfig.defaultModeratorLines[key] ?? key
+        : variants[_random.nextInt(variants.length)];
+    final all = {
+      'claude': _name(AgentTool.claude),
+      'codex': _name(AgentTool.codex),
+      'n': '$round',
+      ...values,
+    };
+    return template.replaceAllMapped(
+      RegExp(r'\{(\w+)\}'),
+      (m) => all[m[1]] ?? m[0]!,
+    );
+  }
 
   /// A random disagree opener, never one of the last two picked: the two
   /// rebuttals pick in the order they finish, not the order they're spoken.

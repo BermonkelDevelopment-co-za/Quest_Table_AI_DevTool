@@ -5,6 +5,12 @@ Last updated by: Claude Code — 2026-11-30 (Round Table disagree openers)
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- MERLIN'S WIZARD LINES (2026-11-30, Bernard liked both styles A (grand) and B (mischievous)): all 8 moderator lines
+  (welcome, round_start, another_round, timeout, failed, not_installed, cant_start, end) live in config/roundtable.yaml
+  under `moderator.lines`, 2 variants each, one picked at random (`RoundTable.line`). Placeholders {claude} {codex}
+  {first} {second} {first_stance} {second_stance} {n} {rounds} {name} {tool} {seconds} {error}, filled in one pass so
+  braces in error text stay as they are. Missing keys fall back to `RoundTableConfig.defaultModeratorLines` (the
+  old plain lines; tests use those via `_plain`). 32 Round Table tests, suite passes. Not heard in the real app.
 - DISAGREE OPENERS (2026-11-30, Bernard asked, his exact six lines, written out without asterisks at his request):
   `disagree_openers` in config/roundtable.yaml. Rebuttal prompts ask the agent to start its SAY line with
   "[DISAGREE]" if it disagrees even slightly; `RoundTable._ask` strips the tag and puts a random opener in front of

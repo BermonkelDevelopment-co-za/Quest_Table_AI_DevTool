@@ -55,9 +55,19 @@ FakeStarter _starter({
   });
 }
 
+/// The real config with Merlin's plain default lines, so tests can match
+/// his wording (the yaml's wizard lines are picked at random).
+final _plain = RoundTableConfig(
+  seats: _config.seats,
+  stances: _config.stances,
+  spokenWords: _config.spokenWords,
+  moderatorVoice: _config.moderatorVoice,
+  disagreeOpeners: _config.disagreeOpeners,
+);
+
 RoundTable _table(FakeStarter starter, {RoundTableConfig? config}) =>
     RoundTable(
-      config: config ?? _config,
+      config: config ?? _plain,
       workingDirectory: 'C:\\proj',
       locator: FakeLocator(),
       starter: starter.start,
@@ -233,7 +243,7 @@ void main() {
 
   test('a missing tool is reported by the moderator', () async {
     final table = RoundTable(
-      config: _config,
+      config: _plain,
       workingDirectory: 'C:\\proj',
       locator: FakeLocator(hasCodex: false),
       starter: _starter(clyde: ['only me'], codey: []).start,
@@ -381,6 +391,75 @@ void main() {
     expect(_config.seats[AgentTool.codex]!.voice.voice, contains('Zira'));
     expect(_config.moderatorVoice.pitch, 'x-low');
     expect(_config.spokenWords, 40);
+  });
+
+  group("Merlin's wizard lines", () {
+    test('the yaml has two variants for each of his eight lines', () {
+      expect(
+        _config.moderatorLines.keys,
+        unorderedEquals(RoundTableConfig.defaultModeratorLines.keys),
+      );
+      for (final variants in _config.moderatorLines.values) {
+        expect(variants, hasLength(2));
+      }
+    });
+
+    test('a random variant, with every placeholder filled in', () async {
+      final table = RoundTable(
+        config: _config,
+        workingDirectory: r'C:\proj',
+        locator: FakeLocator(hasCodex: false),
+        starter: _starter(clyde: ['only me', 'x'], codey: []).start,
+        random: Random(3),
+      );
+      await table.say('topic');
+      table.end();
+      final merlin = [
+        for (final t in table.turns)
+          if (t.phase == TurnPhase.moderator) t.text,
+      ];
+      // welcome, round start, Codex missing, another round, end
+      expect(merlin, hasLength(5));
+      for (final text in merlin) {
+        expect(text, isNot(contains('{')), reason: text);
+      }
+      expect(
+        _config.moderatorLines['welcome'],
+        contains(isNot(contains('Clyde'))),
+      );
+      expect(merlin[0], contains('Clyde'));
+      expect(merlin[1], contains('Clyde'));
+      expect(merlin[1], contains('proposer'));
+      expect(merlin[2], contains('Codex'));
+      expect(merlin[4], contains('1 round'));
+      expect(merlin[4], isNot(contains('1 rounds')));
+      expect(
+        _config.moderatorLines['end']!.any(
+          (l) =>
+              merlin[4] ==
+              l.replaceAll('{n}', '1').replaceAll('{rounds}', 'round'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('braces in an error message are left alone', () {
+      final table = _table(_starter(clyde: [], codey: []));
+      expect(
+        table.line('failed', {'name': 'Clyde', 'error': 'bad {json}'}),
+        "Clyde couldn't answer: bad {json}",
+      );
+    });
+
+    test('one line on its own works as well as a list', () {
+      final config = RoundTableConfig.parse('''
+moderator:
+  lines:
+    welcome: "Hail, {claude} and {codex}!"
+''');
+      expect(config.moderatorLines['welcome'], ['Hail, {claude} and {codex}!']);
+      expect(config.moderatorLines['end'], isNull);
+    });
   });
 
   group('disagree openers', () {
