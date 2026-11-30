@@ -34,6 +34,17 @@ stances:
 # Speech; a missing one falls back to the default voice) with SSML prosody
 # `rate` and `pitch`, e.g. "-15%", "+10%", x-low, low, medium, high.
 
+# When an agent disagrees with the other one (even slightly), its voice starts
+# with one of these, picked at random (never the same twice in a row). Voice
+# only: the chat keeps the agent's own words. Remove them all to turn it off.
+disagree_openers:
+  - "That was whack my G, let me spit some facts..."
+  - "I know you trippin! let me talk my shit twin, stay with me now..."
+  - "Oh hell nah, I know you did not just say that! I think the way to go is..."
+  - "On my momma you crazy for that. The approach is..."
+  - "Shut yo bitch ass up gang, the move is..."
+  - "Get a load of this guy, am I right? I say we go about it like this..."
+
 # Meetings are short and spoken: low effort and short answers by default.
 effort: low
 words:

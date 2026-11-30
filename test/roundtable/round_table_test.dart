@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -380,6 +381,77 @@ void main() {
     expect(_config.seats[AgentTool.codex]!.voice.voice, contains('Zira'));
     expect(_config.moderatorVoice.pitch, 'x-low');
     expect(_config.spokenWords, 40);
+  });
+
+  group('disagree openers', () {
+    test('the config has the six openers, written out', () {
+      expect(_config.disagreeOpeners, hasLength(6));
+      expect(_config.disagreeOpeners.join(), isNot(contains('*')));
+    });
+
+    test('a [DISAGREE] rebuttal is spoken with an opener first', () async {
+      final starter = _starter(
+        clyde: ['Plan.\nSAY: plan', 'Nope.\nSAY: [DISAGREE] Weekly is better.'],
+        codey: ['Risk.\nSAY: risk', 'Fair.\nSAY: I agree with Clyde.'],
+      );
+      final table = _table(starter);
+      await table.say('topic');
+      expect(_prompt(starter.started[2]), contains('[DISAGREE]'));
+      final rebuttals = table.turns
+          .where((t) => t.phase == TurnPhase.rebuttal)
+          .toList();
+      final clyde = rebuttals.first;
+      final opener = _config.disagreeOpeners.firstWhere(
+        (o) => clyde.spoken!.startsWith(o),
+      );
+      expect(clyde.spoken, '$opener Weekly is better.');
+      expect(clyde.text, 'Nope.');
+      // Agreeing: no opener.
+      expect(rebuttals.last.spoken, 'I agree with Clyde.');
+      // Blind answers never get one: they haven't heard each other yet.
+      final blind = table.turns.where((t) => t.phase == TurnPhase.blind);
+      expect(blind.map((t) => t.spoken), ['plan', 'risk']);
+    });
+
+    test(
+      'the one-line disagreement after a direct question gets one',
+      () async {
+        final table = _table(
+          _starter(clyde: ['It is slow.'], codey: ['Fast.\nSAY: fast']),
+        );
+        await table.say('Codey, speed?');
+        final clyde = table.turns.lastWhere((t) => t.tool == AgentTool.claude);
+        expect(clyde.text, 'It is slow.');
+        expect(
+          _config.disagreeOpeners.any((o) => clyde.spoken == '$o It is slow.'),
+          isTrue,
+        );
+      },
+    );
+
+    test('never the same opener twice in a row', () async {
+      final replies = [for (var i = 0; i < 20; i++) 'x\nSAY: [DISAGREE] $i'];
+      final table = RoundTable(
+        config: _config,
+        workingDirectory: 'C:\\proj',
+        locator: FakeLocator(),
+        starter: _starter(clyde: replies, codey: replies).start,
+        random: Random(1),
+      );
+      for (var i = 0; i < 5; i++) {
+        await table.say('round $i');
+      }
+      final openers = [
+        for (final t in table.turns)
+          if (t.phase == TurnPhase.rebuttal)
+            _config.disagreeOpeners.firstWhere((o) => t.spoken!.startsWith(o)),
+      ];
+      expect(openers, hasLength(10));
+      for (var i = 1; i < openers.length; i++) {
+        expect(openers[i], isNot(openers[i - 1]));
+      }
+      expect(openers.toSet().length, greaterThan(2));
+    });
   });
 
   group('voices', () {

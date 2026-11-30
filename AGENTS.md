@@ -131,7 +131,8 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   lines) one at a time and prepares the next lines ahead; `PiperSpeech` (Piper neural voices from
   `%LOCALAPPDATA%\QuestTable\piper`, installed by `tool/install_piper.ps1`: piper.exe renders a WAV, Windows
   PowerShell's SoundPlayer plays it) falls back to `WindowsSpeech` (System.Speech + SSML) for seats without an
-  installed Piper voice. Voices per seat in `config/roundtable.yaml`. Not saved anywhere yet.
+  installed Piper voice. Voices per seat in `config/roundtable.yaml`. A rebuttal whose SAY line starts
+  with `[DISAGREE]` (and the direct-question disagreement) is spoken with a random `disagree_openers` line first. Not saved anywhere yet.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),

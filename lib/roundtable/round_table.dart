@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:yaml/yaml.dart';
@@ -74,7 +75,12 @@ class RoundTableConfig {
     this.timeout = const Duration(seconds: 90),
     this.spokenWords = 40,
     this.moderatorVoice = const VoiceStyle(),
+    this.disagreeOpeners = const [],
   });
+
+  /// Said first, one picked at random, when an agent disagrees with the
+  /// other (voice only; the transcript keeps the agent's own words).
+  final List<String> disagreeOpeners;
 
   /// The length of the short version each agent says out loud.
   final int spokenWords;
@@ -117,6 +123,11 @@ class RoundTableConfig {
       timeout: Duration(seconds: doc['timeout_seconds'] as int? ?? 90),
       spokenWords: words['spoken'] as int? ?? 40,
       moderatorVoice: VoiceStyle.parse(_map(doc['moderator'])['voice']),
+      disagreeOpeners: [
+        if (doc['disagree_openers'] case final List<Object?> lines)
+          for (final line in lines)
+            if (line != null && '$line'.trim().isNotEmpty) '$line'.trim(),
+      ],
     );
   }
 
@@ -195,8 +206,10 @@ class RoundTable extends ChangeNotifier {
     ToolLocator? locator,
     this.starter,
     AgentSettings Function(AgentTool tool)? settings,
+    Random? random,
   }) : _locator = locator ?? ToolLocator(),
-       _settings = settings ?? ((_) => const AgentSettings()) {
+       _settings = settings ?? ((_) => const AgentSettings()),
+       _random = random ?? Random() {
     _say(
       'Welcome to the Round Table. What shall we talk about? '
       'Start with ${_name(AgentTool.claude)} or ${_name(AgentTool.codex)} '
@@ -213,6 +226,8 @@ class RoundTable extends ChangeNotifier {
   final ToolLocator _locator;
   final ProcessStarter? starter;
   final AgentSettings Function(AgentTool tool) _settings;
+  final Random _random;
+  final _recentOpeners = <String>[];
 
   final List<Turn> turns = [];
 
@@ -308,7 +323,9 @@ class RoundTable extends ChangeNotifier {
     String rebuttal(AgentTool other) =>
         'Here is what ${_name(other)} said (above). In under '
         '${config.rebuttalWords} words: where do you agree, where do you '
-        'disagree, what did ${_name(other)} miss?';
+        'disagree, what did ${_name(other)} miss? If you disagree with '
+        '${_name(other)} on anything at all, even slightly, start your SAY '
+        'line with "SAY: [DISAGREE]".';
     final ra = _ask(first, TurnPhase.rebuttal, rebuttal(second));
     final rb = _ask(second, TurnPhase.rebuttal, rebuttal(first));
     _add(await ra);
@@ -332,6 +349,7 @@ class RoundTable extends ChangeNotifier {
       '${_name(tool)}, say why in one sentence. Otherwise reply with exactly: '
       'PASS',
       spokenLine: false,
+      disagrees: true,
     );
     if (other.tool != null &&
         RegExp(r'^\W*pass\W*$', caseSensitive: false).hasMatch(other.text)) {
@@ -347,6 +365,7 @@ class RoundTable extends ChangeNotifier {
     TurnPhase phase,
     String instruction, {
     bool spokenLine = true,
+    bool disagrees = false,
   }) async {
     final name = _name(tool);
     final executable = switch (tool) {
@@ -428,12 +447,24 @@ class RoundTable extends ChangeNotifier {
     final reply = spokenLine
         ? splitSpoken(finished.text)
         : (text: finished.text.trim(), spoken: finished.text.trim());
+    // The agent flags disagreement with a [DISAGREE] tag on its SAY line.
+    final tag = RegExp(
+      r'\[\s*DISAGREE\s*\]\s*[:,.\-]?\s*',
+      caseSensitive: false,
+    );
+    var spoken = reply.spoken;
+    if (tag.hasMatch(spoken)) {
+      // Blind answers haven't heard the other agent, so they never disagree.
+      disagrees = phase != TurnPhase.blind;
+      spoken = spoken.replaceAll(tag, '').trim();
+    }
+    if (disagrees) spoken = [?_opener(), spoken].join(' ');
     return Turn(
       name: name,
       phase: phase,
       round: round,
-      text: reply.text,
-      spoken: reply.spoken,
+      text: reply.text.replaceAll(tag, '').trim(),
+      spoken: spoken,
       tool: tool,
       avatar: config.seats[tool]!.avatar,
     );
@@ -494,6 +525,19 @@ class RoundTable extends ChangeNotifier {
   }
 
   String _name(AgentTool tool) => config.seats[tool]!.name;
+
+  /// A random disagree opener, never one of the last two picked: the two
+  /// rebuttals pick in the order they finish, not the order they're spoken.
+  String? _opener() {
+    final openers = config.disagreeOpeners;
+    if (openers.isEmpty) return null;
+    final fresh = openers.where((o) => !_recentOpeners.contains(o)).toList();
+    final choices = fresh.isEmpty ? openers : fresh;
+    final pick = choices[_random.nextInt(choices.length)];
+    _recentOpeners.add(pick);
+    if (_recentOpeners.length > 2) _recentOpeners.removeAt(0);
+    return pick;
+  }
 
   Turn _moderatorTurn(String text) => Turn(
     name: moderator,

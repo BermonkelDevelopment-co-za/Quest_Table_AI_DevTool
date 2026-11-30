@@ -1,10 +1,16 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-30 (Round Table voices: Piper, spoken short version, chat keeps text)
+Last updated by: Claude Code — 2026-11-30 (Round Table disagree openers)
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- DISAGREE OPENERS (2026-11-30, Bernard asked, his exact six lines, written out without asterisks at his request):
+  `disagree_openers` in config/roundtable.yaml. Rebuttal prompts ask the agent to start its SAY line with
+  "[DISAGREE]" if it disagrees even slightly; `RoundTable._ask` strips the tag and puts a random opener in front of
+  the SPOKEN line only (the transcript keeps the agent's words). The one-line disagreement after a direct question
+  always gets one. Blind answers never do. `_opener` avoids the last two picks (the two rebuttals pick in finish
+  order). Tests in test/roundtable ("disagree openers"), suite 282 passed, analyze clean. Not heard in the real app.
 - ROUND TABLE VOICES (2026-11-30, Bernard asked: "agents have voices to talk the compressed version and keep the
   chat in text", then "these voices suck" about Windows' David/Zira, then "lets try piper"):
   * Short spoken version: answers, rebuttals and direct answers end with a `SAY:` line (under `words.spoken` = 40
