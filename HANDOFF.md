@@ -11,6 +11,8 @@ Quest Table: connecting the chat to real Claude Code and Codex runs.
   the SPOKEN line only (the transcript keeps the agent's words). The one-line disagreement after a direct question
   always gets one. Blind answers never do. `_opener` avoids the last two picks (the two rebuttals pick in finish
   order). Tests in test/roundtable ("disagree openers"), suite 282 passed, analyze clean. Not heard in the real app.
+  Follow-up (Bernard): both agents' hidden preamble (`RoundTable.preambleFor`) now says the jabs are friendly office
+  banter, no offence meant, never take it personally, keep their own words friendly. Not shown in chat or voice.
 - ROUND TABLE VOICES (2026-11-30, Bernard asked: "agents have voices to talk the compressed version and keep the
   chat in text", then "these voices suck" about Windows' David/Zira, then "lets try piper"):
   * Short spoken version: answers, rebuttals and direct answers end with a `SAY:` line (under `words.spoken` = 40

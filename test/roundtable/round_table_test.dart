@@ -384,6 +384,19 @@ void main() {
   });
 
   group('disagree openers', () {
+    test('both agents are told it is friendly banter', () async {
+      final starter = _starter(clyde: ['a', 'b'], codey: ['c', 'd']);
+      await _table(starter).say('topic');
+      final claude = starter.started.first.arguments;
+      final preamble = claude[claude.indexOf('--append-system-prompt') + 1];
+      expect(preamble, contains('friendly office banter'));
+      expect(preamble, contains('no offence is meant'));
+      final codex = starter.started.firstWhere(
+        (p) => p.executable == 'codex.exe',
+      );
+      expect(_prompt(codex), contains('friendly office banter'));
+    });
+
     test('the config has the six openers, written out', () {
       expect(_config.disagreeOpeners, hasLength(6));
       expect(_config.disagreeOpeners.join(), isNot(contains('*')));

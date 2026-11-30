@@ -507,7 +507,10 @@ class RoundTable extends ChangeNotifier {
         'project to ground your answers, but never edit files or run '
         'commands. Talk as in a meeting: plain spoken sentences, no markdown, '
         'no code blocks, no lists, no STATUS line. Disagree when you see it '
-        'differently; never just echo $other.';
+        'differently; never just echo $other. When you disagree, your spoken '
+        'line may be opened with a cheeky, street-style jab at $other. It is '
+        'all friendly office banter and no offence is meant: never take it '
+        'personally, and keep your own words friendly.';
   }
 
   /// Ends the meeting and stops any agent still working.
