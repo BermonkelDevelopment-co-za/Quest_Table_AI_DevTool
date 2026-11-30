@@ -9,14 +9,18 @@ import '../chat/quest_session.dart';
 import '../theme/app_theme.dart';
 import 'round_table.dart';
 
-/// Opens the Round Table for the current project (or a temp folder when no
+/// Opens the Round Table for the current project (or an empty temp folder when no
 /// project is open: a meeting about pure ideas).
 Future<void> openRoundTable(BuildContext context, QuestSession session) async {
   final yaml = await rootBundle.loadString('config/roundtable.yaml');
   if (!context.mounted) return;
   final table = RoundTable(
     config: RoundTableConfig.parse(yaml),
-    workingDirectory: session.projectDir ?? Directory.systemTemp.path,
+    // No project: an empty folder of its own, never the whole Temp folder
+    // (the agents may read their working folder).
+    workingDirectory:
+        session.projectDir ??
+        Directory.systemTemp.createTempSync('qt_roundtable_').path,
     moderator: session.manager.short,
     moderatorAvatar: session.manager.avatar,
     locator: session.locator,
