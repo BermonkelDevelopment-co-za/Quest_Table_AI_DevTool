@@ -1,10 +1,20 @@
 # Handoff
-Last updated by: Claude Code — 2026-11-27 (QA check: Dev → QA chain on board cards)
+Last updated by: Claude Code — 2026-11-30 (Round Table Phase 1: text meeting)
 
 ## Working on
 Quest Table: connecting the chat to real Claude Code and Codex runs.
 
 ## Done
+- ROUND TABLE PHASE 1 (2026-11-30, Bernard asked; spec = "The Round Table — Voice Council Feature Spec.docx" in his
+  Downloads): text meeting room. People icon in the chat header (hidden in the web preview) opens `RoundTableScreen`
+  for the open project (or a temp folder with none). Code: `lib/roundtable/round_table.dart` (config + Merlin's
+  orchestrator), `round_table_screen.dart`, `config/roundtable.yaml`, `AgentCommand.meeting` in `agent_run.dart`
+  (read-only, no STATUS reminder, effort from the yaml = low), `QuestSession.locator` getter.
+  Tests: `test/roundtable/round_table_test.dart` (11, fake processes). flutter analyze clean, flutter test 266 passed.
+  NOT run with real agents yet, so the spec's done-check ("two answers + one rebuttal each in under 60 s") is
+  unmeasured, and the screen was not looked at in the real app (only a widget test).
+  Left out on purpose (spec lists them outside Phase 1 or as later): usage bars and timer in the meeting header,
+  saving meetings to Quest history, per-meeting effort setting, a project picker inside the Round Table.
 - QA check (2026-11-27, Bernard asked): new "QA check" switch in the board header (left of Auto-start, saved in the board JSON as `qaCheck`). While on, a board card follows the roles' `on_pass` / `on_fail` (now parsed: `RoleConfig.onPass/onFail`, `finish` = none; `developer.yaml` on_pass is now `QA Engineer`): Developer DONE (after its checks) → QA Engineer (order.first, so Bugsy on Codex) with "<dev> finished the task below. Check it (start from git diff)"; QA NEEDS_FIX → back to the Developer (the card's agent) with QA's last reply as the report; then QA retests. Cap `QuestSession.maxChainRuns` = 3 extra runs per card (odd, so it ends on QA). Code: `QuestSession._followRoles` called from `startCard`. Tests: `test/board/qa_check_test.dart` (6). flutter analyze clean, flutter test 255 passed. NOT tried with real agents and not checked visually in the app. Known limits: QA's ISSUE: lines still go to the Issues column even when the chain then fixes them (Bernard clears them by hand); the chain only runs for board cards, not chat messages; after the chain the prompt bar is left on the QA role.
 - Auto-start loop fix (2026-11-27): `_runNextOnBoard` now only picks To do cards with no badge. Before, a card that came back Blocked / Needs fix / Not finished went to the end of To do and Auto-start ran it again (endless loop, burning tokens, with one card left). Moving a card by hand clears its badge, so Bernard can re-queue it. Regression test in `test/board/board_test.dart` ("a card that comes back Blocked is not started again"; it hung without the fix). flutter analyze clean, flutter test all passed.
 - Automation ideas (2026-11-27, nothing built, Bernard picks): on_pass/on_fail chaining Dev → QA → Issues → Dev (needs a round-trip cap), app commit after a DONE card via `commitHandoff()`, `file_changed`/`only_changed` + `may_edit` checks via git diff, legal trigger notes (pubspec/assets changed), `return_to_first: on_reset` in `_chooseAgent`, `pause_when.claude_tokens_used`.
@@ -122,6 +132,9 @@ Quest Table's side is built and committed (`ffedc0b`): `lib/cloud/cloud.dart`, `
 Bernard said he'll do the database setup himself shortly; the next agent picks up from "Next steps" 1-4.
 
 ## Next steps (numbered, specific)
+0. ROUND TABLE: (a) one real meeting on a small project to measure the 60 s target and check that Codex
+   `exec resume` accepts `-c sandbox_mode=...` + `--json` the way `AgentCommand.meeting` passes them; (b) look at
+   the screen in the app; (c) then Phase 2 (local TTS per seat, speaker queue, skip, mute).
 1. SUPABASE DATABASE (Bernard does a-d in the Supabase dashboard; ask him whether it's done before testing):
    a. DONE 2026-11-17: Bernard ran `docs/supabase/merlin_portal.sql` in the SQL Editor ("Success").
       Creates `public.board_cards` (+ RLS: users only see own rows, updated_at trigger) and the private

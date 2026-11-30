@@ -1,0 +1,30 @@
+# The Round Table: a meeting where Clyde (Claude Code) and Codey (Codex)
+# answer the same question without seeing each other first, then react once
+# to each other. Merlin moderates; he is not an agent and uses no tokens.
+seats:
+  claude:
+    name: Clyde
+    avatar: assets/avatars/clyde.webp
+    stance: proposer
+  codex:
+    name: Codey
+    avatar: assets/avatars/codey.webp
+    stance: challenger
+
+# true: the stances swap every round, so neither agent is always the critic.
+swap_stances: true
+
+# What each stance asks for. Add more here (e.g. security, cost) and give a
+# seat that stance name.
+stances:
+  proposer: Put forward the best plan you can think of and say why.
+  challenger: Find the holes, risks and simpler options in the idea.
+
+# Meetings are short and spoken: low effort and short answers by default.
+effort: low
+words:
+  answer: 120
+  rebuttal: 80
+
+# An agent that takes longer than this is skipped for that turn.
+timeout_seconds: 90

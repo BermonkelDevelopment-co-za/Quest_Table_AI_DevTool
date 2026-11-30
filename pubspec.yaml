@@ -71,6 +71,7 @@ flutter:
     - config/roles/
     - config/board.yaml
     - config/hr.yaml
+    - config/roundtable.yaml
     - config/cloud.yaml
     - assets/avatars/
     - assets/wizard/

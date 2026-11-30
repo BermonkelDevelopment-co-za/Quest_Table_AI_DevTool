@@ -211,6 +211,53 @@ class AgentCommand {
     ]);
   }
 
+  /// One Round Table turn: always read-only, no STATUS line, no role. Claude
+  /// gets [preamble] as system prompt; Codex gets it in front of a new
+  /// session's prompt (resumed sessions already have it).
+  factory AgentCommand.meeting({
+    required AgentTool tool,
+    required String executable,
+    required String prompt,
+    required String preamble,
+    String? resumeSessionId,
+    AgentSettings settings = const AgentSettings(),
+  }) {
+    final safe = prompt.startsWith('-') ? ' $prompt' : prompt;
+    return switch (tool) {
+      AgentTool.claude => AgentCommand(executable, [
+        '-p',
+        safe,
+        '--output-format',
+        'stream-json',
+        '--verbose',
+        '--append-system-prompt',
+        preamble,
+        if (settings.model?.id case final model?) ...['--model', model],
+        if (settings.effort case final effort?) ...['--effort', effort],
+        '--permission-mode',
+        'default',
+        if (resumeSessionId != null) ...['--resume', resumeSessionId],
+        '--allowedTools',
+        'Read,Glob,Grep',
+      ], environment: ponytailEnvironment(settings)),
+      AgentTool.codex => AgentCommand(executable, [
+        'exec',
+        if (resumeSessionId != null) 'resume',
+        '--json',
+        '--skip-git-repo-check',
+        if (settings.model?.id case final model?) ...['-m', model],
+        '-c',
+        'sandbox_mode="read-only"',
+        if (settings.effort case final effort?) ...[
+          '-c',
+          'model_reasoning_effort="$effort"',
+        ],
+        ?resumeSessionId,
+        resumeSessionId == null ? '$preamble\n\n---\n\n$prompt' : safe,
+      ], environment: codexEnvironment(settings)),
+    };
+  }
+
   /// The folder a file is in (either slash).
   static String _folderOf(String path) {
     final cut = path.lastIndexOf(RegExp(r'[\\/]'));

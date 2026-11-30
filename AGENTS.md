@@ -16,7 +16,7 @@ sidebar that slides in from the left (projects, their quests, recents). The Code
 character, role, access level (read only / approve for me / full access) and each tool's model and effort.
 A terminal panel (Ctrl+`) slides up from the bottom with tabs of real PowerShell sessions in the project.
 After DONE the app runs the role's `done_when` commands and retries on failure. Settings are saved in
-`%LOCALAPPDATA%\QuestTable\settings.json`. Not built yet: committing from the app, the Legal Advisor's triggers.
+`%LOCALAPPDATA%\QuestTable\settings.json`. Not built yet: committing from the app, the Legal Advisor's triggers, Round Table phases 2-4 (voice out, voice in, minutes to quests).
 
 ## Stack
 - Flutter 3.44.7 (stable), Dart SDK constraint `^3.12.2`
@@ -119,6 +119,13 @@ python -m http.server 8090 --bind 127.0.0.1 --directory build/web
   in `~/.claude/settings.json` and writes `~/.claude/mods/switches.json`), on an upright scroll (`assets/jutsu/scroll_rod_top|rod_bottom.png` with a plain page between them, rods at their real proportions, page as tall as the list) that unrolls upwards
   as the bottom item of the chat list (so the chat scroll carries it); opened by the closed-scroll button left of the model chip. `lib/graph/quest_graph_panel.dart`:
   the import-graph map flush on the prompt bar (bar width, square corners), from the jutsu, Insights or `/jutsuQuestGraph`.
+- `lib/roundtable/`: the Round Table (people icon in the header; spec: Phase 1 of "The Round Table — Voice Council",
+  text only). `round_table.dart`: `RoundTableConfig` (`config/roundtable.yaml`: seats, stances, swap, effort, word
+  limits, timeout) and `RoundTable`, Merlin's moderator (not an agent): blind round (both agents in parallel, prompts
+  built before either answers), one rebuttal each, direct address ("Codey, …"; the other may add one line or PASS),
+  "end meeting", 90 s per-agent timeout, speaking order and stances swap each round. Runs are read-only via
+  `AgentCommand.meeting` (Claude Read/Glob/Grep, Codex read-only sandbox), one resumed session per agent per meeting.
+  `round_table_screen.dart`: three seats, transcript, message box. Not saved anywhere yet; no voice yet.
 - `lib/handoff/`: the app's own handoff section in HANDOFF.md (`handoff_report.dart`) and safe commits (`git_tools.dart`)
 - `lib/theme/app_theme.dart`: `QuestColors` (light/dark, wizard-hat purple accent), `monoStyle`
 - `test/`: `agents/` (parsers, runner, commands, role config), `chat/` (controller, session, screen),

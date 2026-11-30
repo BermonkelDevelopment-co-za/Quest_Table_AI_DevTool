@@ -505,6 +505,9 @@ class QuestSession extends ChangeNotifier {
   /// The roles Bernard can switch between, e.g. Developer and Legal Advisor.
   final List<RoleConfig> roles;
   final ToolLocator _locator;
+
+  /// Finds the CLIs; the Round Table uses the same one.
+  ToolLocator get locator => _locator;
   final CodexUsageReader _codexUsageReader;
   final Map<AgentTool, String> usageStatus = {};
   final Set<AgentTool> _refreshingUsage = {};

@@ -14,6 +14,7 @@ import '../hr/hr_panel.dart';
 import '../jutsu/jutsu_panel.dart';
 import '../terminal/shell.dart';
 import '../terminal/terminal_panel.dart';
+import '../roundtable/round_table_screen.dart';
 import '../spellbook/spellbook.dart';
 import '../theme/app_theme.dart';
 import '../theme/galaxy_backdrop.dart';
@@ -615,6 +616,14 @@ class _Header extends StatelessWidget {
                   ],
                   const SizedBox(width: 6),
                   SpellbookButton(session: session),
+                  if (!chat.isPreview)
+                    IconButton(
+                      tooltip:
+                          'The Round Table: talk an idea over with '
+                          'Clyde and Codey',
+                      icon: const Icon(Icons.groups_outlined),
+                      onPressed: () => openRoundTable(context, session),
+                    ),
                   _ArtButton(
                     'terminal',
                     tooltip: terminalOpen
