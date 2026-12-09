@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +44,81 @@ CheckResult _result(String command, int exitCode) => CheckResult(
 );
 
 void main() {
+  test('manual handover verifies the next agent DONE result', () async {
+    final dir = Directory.systemTemp.createTempSync('qt_manual_checks_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final ran = <String>[];
+    final starter = FakeStarter((exe, args) {
+      if (args.contains('/usage')) {
+        return FakeProcess.fixture('claude_usage_report.jsonl');
+      }
+      if (exe == 'claude.exe') return _claudeDone(edits: false);
+      return FakeProcess(
+        stdoutLines: [
+          '{"type":"item.completed","item":{"type":"agent_message","text":"STATUS: DONE"}}',
+          '{"type":"turn.completed","usage":{}}',
+        ],
+      );
+    });
+    final session =
+        QuestSession(
+            chat: ChatController(role: _developer),
+            locator: FakeLocator(),
+            starter: starter.start,
+            branchReader: (_) async => 'main',
+            checkRunner: (command, _) async {
+              ran.add(command);
+              return _result(command, 0);
+            },
+          )
+          ..autoHandover = false
+          ..openProject(dir.path)
+          ..chat.selectAgent(AgentTool.claude);
+    addTearDown(session.dispose);
+    await session.send('Continue this task');
+    expect(ran, isEmpty);
+    await session.handOver();
+    expect(ran, ['flutter analyze', 'flutter test']);
+  });
+
+  test('Stop during checks prevents retries and further checks', () async {
+    final checking = Completer<void>();
+    final result = Completer<CheckResult>();
+    final ran = <String>[];
+    final starter = FakeStarter(
+      (_, args) => args.contains('/usage')
+          ? FakeProcess.fixture('claude_usage_report.jsonl')
+          : _claudeDone(),
+    );
+    final session =
+        QuestSession(
+            chat: ChatController(role: _developer),
+            locator: FakeLocator(),
+            starter: starter.start,
+            branchReader: (_) async => 'main',
+            checkRunner: (command, _) {
+              ran.add(command);
+              checking.complete();
+              return result.future;
+            },
+          )
+          ..autoHandover = false
+          ..openProject(r'C:\demo')
+          ..chat.selectAgent(AgentTool.claude);
+    addTearDown(session.dispose);
+    final sending = session.send('Change a file');
+    await checking.future;
+    session.stop();
+    result.complete(_result('flutter analyze', 1));
+    await sending;
+    expect(ran, ['flutter analyze']);
+    expect(
+      starter.started.where((p) => !p.arguments.contains('/usage')),
+      hasLength(1),
+    );
+    expect(session.isBusy, isFalse);
+  });
+
   test('the Developer role reads its checks and retries', () {
     expect(_developer.checks, ['flutter analyze', 'flutter test']);
     expect(_developer.maxRetries, 2);

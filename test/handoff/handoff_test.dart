@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/handoff/git_tools.dart';
 import 'package:quest_table/handoff/handoff_report.dart';
@@ -72,12 +74,27 @@ void main() {
   });
 
   group('git', () {
-    test('spots untracked secret files', () {
+    test('real git finds a secret hidden inside a new directory', () async {
+      final dir = Directory.systemTemp.createTempSync('qt_secret_check_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      expect((await runGit(dir.path, ['init'])).ok, isTrue);
+      File('${dir.path}/new folder/secret.pem')
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('fake test data');
+      final note = await commitHandoff(runGit, dir.path, 'must not commit');
+      expect(note, startsWith('Not committed: new folder/secret.pem'));
       expect(
-        untrackedSecrets(
-          '?? .env\n?? lib/env.dart\n M .env.example\n?? keys/app.pem',
+        (await runGit(dir.path, ['diff', '--cached', '--name-only'])).output,
+        isEmpty,
+      );
+    });
+    test('spots nested, staged and modified secrets without quoting paths', () {
+      expect(
+        changedSecrets(
+          '?? .env\x00?? lib/env.dart\x00 M .env.local\x00'
+          'A  keys with spaces/app.pem\x00 D removed.key\x00',
         ),
-        ['.env', 'keys/app.pem'],
+        ['.env', '.env.local', 'keys with spaces/app.pem'],
       );
     });
 
@@ -101,6 +118,10 @@ void main() {
       final note = await commitHandoff(git, 'dir', 'handoff: A → B');
       expect(note, 'Committed abc1234: handoff: A → B');
       expect(calls, anyElement(equals(['add', '-A'])));
+      expect(
+        calls.first,
+        containsAll(['-z', '--untracked-files=all', '--no-renames']),
+      );
       expect(calls, anyElement(equals(['commit', '-m', 'handoff: A → B'])));
     });
 

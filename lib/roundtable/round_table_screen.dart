@@ -8,6 +8,7 @@ import '../chat/chat_item.dart';
 import '../chat/quest_session.dart';
 import '../theme/app_theme.dart';
 import 'round_table.dart';
+import 'round_table_mic.dart';
 import 'round_table_voice.dart';
 
 /// Opens the Round Table for the current project (or an empty temp folder when no
@@ -44,12 +45,19 @@ class RoundTableScreen extends StatefulWidget {
     required this.table,
     this.projectName,
     this.speech,
+    this.recorder,
+    this.transcriber,
     super.key,
   });
 
   final RoundTable table;
   final String? projectName;
   final Speech? speech;
+
+  /// The mic and speech-to-text (the `record` package and whisper.cpp by
+  /// default).
+  final MicRecorder? recorder;
+  final Transcriber? transcriber;
 
   @override
   State<RoundTableScreen> createState() => _RoundTableScreenState();
@@ -60,6 +68,7 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
   final _scroll = ScrollController();
 
   late final RoundTableVoices _voices;
+  late final RoundTableMic _mic;
 
   RoundTable get table => widget.table;
 
@@ -70,6 +79,21 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     _voices = RoundTableVoices(
       table: table,
       speech: widget.speech ?? PiperSpeech(root: PiperSpeech.defaultRoot()),
+    );
+    final names = [
+      for (final seat in table.config.seats.values) seat.name,
+      table.moderator,
+    ];
+    _mic = RoundTableMic(
+      recorder: widget.recorder ?? RecordMic(),
+      transcriber:
+          widget.transcriber ??
+          WhisperTranscriber(
+            root: WhisperTranscriber.defaultRoot(),
+            hint: 'A meeting with ${names.join(', ')}.',
+          ),
+      onText: _sendText,
+      onStart: _voices.interrupt,
     );
     // App-wide, so Esc works while the message box is locked (no focus).
     HardwareKeyboard.instance.addHandler(_onKey);
@@ -90,6 +114,7 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     table.removeListener(_scrollDown);
     _voices.dispose();
+    _mic.dispose();
     table.dispose();
     _input.dispose();
     _scroll.dispose();
@@ -106,6 +131,16 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     final text = _input.text;
     if (text.trim().isEmpty || table.busy || table.ended) return;
     _input.clear();
+    _sendText(text);
+  }
+
+  /// A typed or spoken turn.
+  void _sendText(String text) {
+    if (table.busy || table.ended) {
+      // The agents took the floor meanwhile: keep the words in the box.
+      _input.text = text;
+      return;
+    }
     _voices.interrupt();
     table.say(text);
   }
@@ -116,7 +151,7 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
     return Scaffold(
       backgroundColor: quest.background,
       body: ListenableBuilder(
-        listenable: Listenable.merge([table, _voices]),
+        listenable: Listenable.merge([table, _voices, _mic]),
         builder: (context, _) => Column(
           children: [
             _header(context),
@@ -212,36 +247,84 @@ class _RoundTableScreenState extends State<RoundTableScreen> {
   Widget _inputBar(BuildContext context) {
     final quest = context.quest;
     final open = !table.busy && !table.ended;
+    final mic = _mic.state;
+    final micError = _mic.error;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: quest.border)),
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _input,
-              enabled: open,
-              autofocus: true,
-              onSubmitted: (_) => _send(),
-              decoration: InputDecoration(
-                hintText: table.ended
-                    ? 'The meeting has ended.'
-                    : table.busy
-                    ? 'They are talking…'
-                    : 'Bring a topic, reply, or start with a name '
-                          '("Codey, …"). "end meeting" ends it.',
-                border: const OutlineInputBorder(),
-                isDense: true,
+          if (micError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                micError,
+                style: TextStyle(fontSize: 12, color: quest.warning),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            tooltip: 'Send',
-            onPressed: open ? _send : null,
-            icon: const Icon(Icons.arrow_upward),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  enabled: open && mic == MicState.idle,
+                  autofocus: true,
+                  onSubmitted: (_) => _send(),
+                  decoration: InputDecoration(
+                    hintText: mic == MicState.recording
+                        ? 'Listening… click the mic again when you are done.'
+                        : mic == MicState.transcribing
+                        ? 'Writing down what you said…'
+                        : table.ended
+                        ? 'The meeting has ended.'
+                        : table.busy
+                        ? 'They are talking…'
+                        : 'Bring a topic, reply, or start with a name '
+                              '("Codey, …"). "end meeting" ends it.',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: !_mic.available
+                    ? 'Talk by voice: run tool\\install_whisper.ps1 first'
+                    : switch (mic) {
+                        MicState.idle => 'Talk (click again when done)',
+                        MicState.recording => 'Done talking',
+                        MicState.transcribing => 'Writing down what you said…',
+                      },
+                isSelected: mic == MicState.recording,
+                color: mic == MicState.recording ? quest.removed : null,
+                onPressed:
+                    _mic.available &&
+                        (mic == MicState.recording ||
+                            (mic == MicState.idle && open))
+                    ? _mic.toggle
+                    : null,
+                icon: mic == MicState.transcribing
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        mic == MicState.recording
+                            ? Icons.stop_circle
+                            : Icons.mic_none,
+                      ),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filled(
+                tooltip: 'Send',
+                onPressed: open && mic == MicState.idle ? _send : null,
+                icon: const Icon(Icons.arrow_upward),
+              ),
+            ],
           ),
         ],
       ),

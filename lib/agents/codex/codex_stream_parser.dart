@@ -19,6 +19,7 @@ class CodexStreamParser {
   String? _threadId;
   String _lastMessage = '';
   String? _errorMessage;
+  bool _reportedLimit = false;
 
   List<AgentEvent> parseLine(String line) {
     final trimmed = line.trim();
@@ -108,7 +109,8 @@ class CodexStreamParser {
             content: _string(item['aggregated_output']) ?? '',
             isError:
                 (exitCode is num && exitCode != 0) ||
-                item['status'] == 'failed',
+                item['status'] == 'failed' ||
+                item['status'] == 'declined',
           ),
         ];
       case 'mcp_tool_call':
@@ -135,6 +137,11 @@ class CodexStreamParser {
             name: 'file_change',
             input: {'changes': changes is List ? changes : const []},
           ),
+          ToolResult(
+            toolUseId: id,
+            content: item['status'] == 'failed' ? 'Patch failed.' : '',
+            isError: item['status'] == 'failed',
+          ),
         ];
       default:
         return const [];
@@ -152,13 +159,18 @@ class CodexStreamParser {
   List<AgentEvent> _error(Map<String, dynamic> json) {
     final message = _string(json['message']) ?? '';
     _errorMessage = message;
+    return _limit(message);
+  }
+
+  List<AgentEvent> _limit(String message) {
+    if (_reportedLimit || !isCodexUsageLimitMessage(message)) return const [];
+    _reportedLimit = true;
     return [
-      if (isCodexUsageLimitMessage(message))
-        RateLimitStatus(
-          status: 'rejected',
-          resetsAt: parseCodexRetryAt(message),
-          windowType: 'usage_limit',
-        ),
+      RateLimitStatus(
+        status: 'rejected',
+        resetsAt: parseCodexRetryAt(message),
+        windowType: 'usage_limit',
+      ),
     ];
   }
 
@@ -179,6 +191,7 @@ class CodexStreamParser {
         _errorMessage ??
         'Codex turn failed';
     return [
+      ..._limit(message),
       RunFinished(
         isError: true,
         text: message,
@@ -194,7 +207,7 @@ class CodexStreamParser {
     final input = _int(json['input_tokens']);
     final cached = _int(json['cached_input_tokens']);
     return TokenUsage(
-      inputTokens: input > cached ? input - cached : input,
+      inputTokens: (input - cached).clamp(0, input),
       outputTokens: _int(json['output_tokens']),
       cacheReadTokens: cached,
       cacheWriteTokens: _int(json['cache_write_input_tokens']),

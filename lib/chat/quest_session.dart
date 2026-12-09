@@ -387,6 +387,7 @@ class QuestSession extends ChangeNotifier {
     final board = _board;
     final dev = devRole;
     if (board == null || dev == null || !board.cards.contains(card)) return;
+    if (isBusy && card.column == BoardColumn.inProgress) return;
     card.agent = tool;
     if (isBusy) {
       board.move(card, BoardColumn.todo, badge: TaskCard.queued);
@@ -395,24 +396,25 @@ class QuestSession extends ChangeNotifier {
     managerSelected = false;
     hrSelected = false;
     selectStaff(dev, tool);
-    board.move(card, BoardColumn.inProgress);
-    _photosForNextRun = card.photos;
-    var outcome = await _send(card.prompt);
-    if (board.qaCheck) outcome = await _followRoles(card, outcome);
-    card.questId = _questId;
-    if (board.cards.contains(card)) {
-      switch (outcome?.status) {
-        case RoleStatus.done:
-          board.move(card, BoardColumn.done);
-        case RoleStatus.needsFix:
-          board.move(card, BoardColumn.todo, badge: 'Needs fix');
-        case RoleStatus.blocked:
-          board.move(card, BoardColumn.todo, badge: 'Blocked');
-        case null:
-          board.move(card, BoardColumn.todo, badge: 'Not finished');
+    await _operate(() async {
+      board.move(card, BoardColumn.inProgress);
+      _photosForNextRun = card.photos;
+      var outcome = await _send(card.prompt);
+      if (board.qaCheck) outcome = await _followRoles(card, outcome);
+      card.questId = _questId;
+      if (board.cards.contains(card)) {
+        switch (outcome?.status) {
+          case RoleStatus.done:
+            board.move(card, BoardColumn.done);
+          case RoleStatus.needsFix:
+            board.move(card, BoardColumn.todo, badge: 'Needs fix');
+          case RoleStatus.blocked:
+            board.move(card, BoardColumn.todo, badge: 'Blocked');
+          case null:
+            board.move(card, BoardColumn.todo, badge: 'Not finished');
+        }
       }
-    }
-    _afterRun();
+    });
   }
 
   /// Extra runs the QA check may add to one card: QA, the Developer's fix,
@@ -425,6 +427,7 @@ class QuestSession extends ChangeNotifier {
   /// [maxChainRuns] is used up. Returns the last run's outcome.
   Future<_RunOutcome?> _followRoles(TaskCard card, _RunOutcome? outcome) async {
     for (var runs = 0; runs < maxChainRuns; runs++) {
+      if (_cancelled) return null;
       final from = role;
       final nextName = switch (outcome?.status) {
         RoleStatus.done => from.onPass,
@@ -439,7 +442,7 @@ class QuestSession extends ChangeNotifier {
       final tool = next.order.contains(card.agent) && next == devRole
           ? card.agent!
           : next.order.first;
-      selectStaff(next, tool);
+      _selectStaff(next, tool);
       if (!identical(role, next)) return outcome;
       outcome = await _send(switch (outcome!.status) {
         RoleStatus.needsFix =>
@@ -456,9 +459,10 @@ class QuestSession extends ChangeNotifier {
 
   /// After a run: show the note again and start the next queued card.
   void _afterRun() {
+    if (_disposed) return;
     boardNoteHidden = false;
     notifyListeners();
-    _runNextOnBoard();
+    if (!_cancelled) _runNextOnBoard();
   }
 
   /// Turns Auto-start on or off: skips the start confirmation, and while
@@ -544,10 +548,17 @@ class QuestSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _run?.stop();
+    _board?.removeListener(_boardChanged);
     _usageTimer?.cancel();
     _graph?.dispose();
     unawaited(_mcp?.close());
     super.dispose();
+  }
+
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
   }
 
   /// Creates Quest Graph per project; null keeps it off (tests, preview).
@@ -822,8 +833,28 @@ class QuestSession extends ChangeNotifier {
 
   /// True while the role's done_when checks run after a DONE.
   bool _checking = false;
-  bool get isBusy => _run != null || _checking;
+  bool _operating = false;
+  bool _stopRequested = false;
+  bool get _cancelled => _stopRequested || _disposed;
+  bool get isBusy => _operating || _run != null || _checking;
   bool get isChecking => _checking;
+
+  // Hold the slot through startup, usage refresh, checks and role handovers.
+  Future<void> _operate(Future<void> Function() action) async {
+    if (isBusy || _disposed) return;
+    _operating = true;
+    _stopRequested = false;
+    notifyListeners();
+    try {
+      await action();
+    } catch (_) {
+      _stopRequested = true;
+      rethrow;
+    } finally {
+      _operating = false;
+      _afterRun();
+    }
+  }
 
   /// The check running right now, e.g. `flutter test`.
   String? runningCheck;
@@ -985,7 +1016,12 @@ class QuestSession extends ChangeNotifier {
 
   /// Switches to another role, e.g. from the Developers to CLuhan.
   void selectStaff(RoleConfig next, AgentTool tool) {
-    if (isBusy || !roles.contains(next) || !next.order.contains(tool)) return;
+    if (isBusy) return;
+    _selectStaff(next, tool);
+  }
+
+  void _selectStaff(RoleConfig next, AgentTool tool) {
+    if (!roles.contains(next) || !next.order.contains(tool)) return;
     if (officeSelected) {
       managerSelected = false;
       hrSelected = false;
@@ -994,12 +1030,17 @@ class QuestSession extends ChangeNotifier {
     if (identical(next, role)) {
       chat.selectAgent(tool);
     } else {
-      selectRole(next, agent: tool);
+      _selectRole(next, agent: tool);
     }
   }
 
   void selectRole(RoleConfig next, {AgentTool? agent}) {
-    if (isBusy || identical(next, role)) return;
+    if (isBusy) return;
+    _selectRole(next, agent: agent);
+  }
+
+  void _selectRole(RoleConfig next, {AgentTool? agent}) {
+    if (identical(next, role)) return;
     chat.setRole(next);
     if (agent != null && next.order.contains(agent)) chat.selectAgent(agent);
     _record({'t': 'role', 'name': next.name});
@@ -1012,15 +1053,13 @@ class QuestSession extends ChangeNotifier {
   bool canHandOver(AgentTool from) =>
       role.order.contains(from.other) && role.order.contains(from);
 
-  Future<void> send(String quest) async {
-    if (isBusy) return;
+  Future<void> send(String quest) => _operate(() async {
     await _send(quest);
-    _afterRun();
-  }
+  });
 
   /// Runs one message; the last run's outcome, or null when nothing ran.
   Future<_RunOutcome?> _send(String quest) async {
-    if (isBusy) return null;
+    if (_cancelled) return null;
     chat.addPrompt(quest);
     if (chat.isPreview) {
       chat.addSystemNote(
@@ -1055,6 +1094,7 @@ class QuestSession extends ChangeNotifier {
     for (var attempt = 0; ; attempt++) {
       if (outcome == null || !outcome.done) return outcome;
       final failed = await _runChecks(checks, dir);
+      if (_cancelled) return null;
       if (failed == null) return outcome;
       final agent = role.speaker(chat.activeAgent).name;
       if (attempt >= role.maxRetries) {
@@ -1083,6 +1123,7 @@ class QuestSession extends ChangeNotifier {
     notifyListeners();
     try {
       for (final command in checks) {
+        if (_cancelled) return null;
         runningCheck = command;
         notifyListeners();
         final result = await _runCheck(command, dir);
@@ -1160,6 +1201,7 @@ class QuestSession extends ChangeNotifier {
     var nextPrompt = prompt;
     for (var hops = 0; ; hops++) {
       final outcome = await _runTool(current, nextPrompt);
+      if (_cancelled) return null;
       if (outcome == null || !autoHandover || hops >= maxAutoHandovers) {
         return outcome;
       }
@@ -1224,8 +1266,7 @@ class QuestSession extends ChangeNotifier {
   }
 
   /// Hands the quest to the other tool and lets it continue from HANDOFF.md.
-  Future<void> handOver() async {
-    if (isBusy) return;
+  Future<void> handOver() => _operate(() async {
     final notice = chat.limitNotice;
     final from = notice?.agent ?? chat.activeAgent;
     final to = from.other;
@@ -1247,14 +1288,19 @@ class QuestSession extends ChangeNotifier {
         reason: reason,
         quest: quest,
       );
-      await _runWithHandovers(
+      final outcome = await _runWithHandovers(
         to,
         continuationPrompt(from: from, quest: quest, handoff: handoff),
       );
+      await _verify(outcome);
     }
-  }
+  });
 
-  void stop() => _run?.stop();
+  void stop() {
+    _stopRequested = true;
+    _run?.stop();
+    _board?.setAutoStart(false);
+  }
 
   /// Files Quest Graph gives an agent up front, at most.
   static const graphContextFiles = 6;
@@ -1308,6 +1354,7 @@ class QuestSession extends ChangeNotifier {
 
   /// Runs one agent process; null when it couldn't start.
   Future<_RunOutcome?> _runTool(AgentTool tool, String prompt) async {
+    if (_cancelled) return null;
     final executable = switch (tool) {
       AgentTool.claude => _locator.claude(),
       AgentTool.codex => _locator.codex(),
@@ -1326,6 +1373,7 @@ class QuestSession extends ChangeNotifier {
     final photos = _photosForNextRun;
     _photosForNextRun = const [];
     final briefed = await _withGraphContext(tool, prompt);
+    if (_cancelled) return null;
     final command = switch (tool) {
       AgentTool.claude => AgentCommand.claude(
         executable: executable,
@@ -1371,6 +1419,7 @@ class QuestSession extends ChangeNotifier {
     }
 
     _run = run;
+    if (_cancelled) run.stop();
     // The agent edits files now; index once afterwards instead of on
     // every save.
     _graph?.pause();
@@ -1378,23 +1427,29 @@ class QuestSession extends ChangeNotifier {
     var hitLimit = false;
     RoleStatus? status;
     var issues = const <({String title, String text})>[];
-    await for (final event in run.events) {
-      if (event is SessionStarted) _sessionIds[key] = event.sessionId;
-      if (event is RateLimitStatus && event.isLimited) {
-        hitLimit = true;
-        chat.setUsagePercent(tool, 100);
-      }
-      if (event is RunFinished) {
-        status = event.isError ? null : parseStatusLine(event.text);
-        if (!event.isError && role.issuesToBoard) {
-          issues = parseIssues(event.text);
+    try {
+      await for (final event in run.events) {
+        if (_disposed) continue;
+        if (event is SessionStarted) _sessionIds[key] = event.sessionId;
+        if (event is RateLimitStatus && event.isLimited) {
+          hitLimit = true;
+          chat.setUsagePercent(tool, 100);
         }
+        if (event is RunFinished) {
+          status = event.isError ? null : parseStatusLine(event.text);
+          if (!event.isError && role.issuesToBoard) {
+            issues = parseIssues(event.text);
+          }
+        }
+        chat.applyEvent(tool, event);
+        _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
       }
-      chat.applyEvent(tool, event);
-      _record({'t': 'event', 'tool': tool.name, 'e': eventToJson(event)});
+    } finally {
+      _run = null;
+      run.stop();
+      _graph?.resume();
     }
-    _run = null;
-    _graph?.resume();
+    if (_cancelled) return null;
     _reportIssues(tool, issues);
     notifyListeners();
 

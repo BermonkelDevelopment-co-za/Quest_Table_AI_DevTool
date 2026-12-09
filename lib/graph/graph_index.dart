@@ -115,6 +115,10 @@ class GraphIndex {
       '.npmrc',
       '.netrc',
       '.pgpass',
+      'id_rsa',
+      'id_ed25519',
+      'id_ecdsa',
+      'id_dsa',
     }.contains(lower)) {
       return true;
     }

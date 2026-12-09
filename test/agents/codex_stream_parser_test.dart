@@ -59,6 +59,7 @@ void main() {
         ToolUse,
         ToolResult,
         ToolUse,
+        ToolResult,
         AssistantText,
         RunFinished,
       ]);
@@ -89,6 +90,35 @@ void main() {
           '"command":"flutter analyze","aggregated_output":"1 issue found","exit_code":1,"status":"failed"}}',
     ]);
     expect((events.single as ToolResult).isError, isTrue);
+  });
+
+  test('fully cached input is not counted twice', () {
+    final event =
+        parseLines([
+              '{"type":"turn.completed","usage":{"input_tokens":1000,'
+                  '"cached_input_tokens":1000,"output_tokens":20}}',
+            ]).single
+            as RunFinished;
+    expect(event.usage.inputTokens, 0);
+    expect(event.usage.total, 1020);
+  });
+
+  test('turn.failed alone reports a usage limit for automatic handover', () {
+    final events = parseLines([
+      '{"type":"turn.failed","error":{"message":"You have hit your usage limit"}}',
+    ]);
+    expect(events.whereType<RateLimitStatus>().single.isLimited, isTrue);
+    expect((events.last as RunFinished).isError, isTrue);
+  });
+
+  test('declined commands and failed patches have error results', () {
+    final events = parseLines([
+      '{"type":"item.completed","item":{"id":"c","type":"command_execution",'
+          '"status":"declined","exit_code":null}}',
+      '{"type":"item.completed","item":{"id":"p","type":"file_change",'
+          '"changes":[],"status":"failed"}}',
+    ]);
+    expect(events.whereType<ToolResult>().map((e) => e.isError), [true, true]);
   });
 
   test('ignores empty lines, stderr text and unknown events', () {

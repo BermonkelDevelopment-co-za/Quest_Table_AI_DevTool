@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   app_links_linux
   desktop_drop
   file_selector_linux
+  record_linux
   url_launcher_linux
 )
 

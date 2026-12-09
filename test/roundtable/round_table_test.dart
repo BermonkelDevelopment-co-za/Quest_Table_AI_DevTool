@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quest_table/chat/chat_item.dart';
 import 'package:quest_table/roundtable/round_table.dart';
+import 'package:quest_table/roundtable/round_table_mic.dart';
 import 'package:quest_table/roundtable/round_table_screen.dart';
 import 'package:quest_table/roundtable/round_table_voice.dart';
 import 'package:quest_table/theme/app_theme.dart';
@@ -79,6 +80,25 @@ String _prompt(StartedProcess p) => p.executable == 'claude.exe'
     : p.arguments.last;
 
 void main() {
+  test('ending while agents start also stops the late processes', () async {
+    final starting = Completer<Process>();
+    final process = FakeProcess(runUntilKilled: true);
+    final table = RoundTable(
+      config: _plain,
+      workingDirectory: r'C:\proj',
+      locator: FakeLocator(),
+      starter: (exe, args, {workingDirectory, environment}) => starting.future,
+    );
+    addTearDown(table.dispose);
+    // Direct address starts just one agent; ending prevents the follow-up.
+    final speaking = table.say('Codey, review this');
+    table.end();
+    starting.complete(process);
+    await speaking;
+    expect(process.killed, isTrue);
+    expect(table.thinking, isEmpty);
+  });
+
   test('the config file names the seats and stances', () {
     expect(_config.seats[AgentTool.claude]!.name, 'Clyde');
     expect(_config.seats[AgentTool.codex]!.stance, 'challenger');
@@ -270,6 +290,8 @@ void main() {
           table: table,
           projectName: 'demo',
           speech: speech,
+          recorder: FakeMic(),
+          transcriber: FakeTranscriber(),
         ),
       ),
     );
@@ -298,6 +320,8 @@ void main() {
         home: RoundTableScreen(
           table: _table(_starter(clyde: [], codey: [])),
           speech: speech,
+          recorder: FakeMic(),
+          transcriber: FakeTranscriber(),
         ),
       ),
     );
@@ -391,6 +415,145 @@ void main() {
     expect(_config.seats[AgentTool.codex]!.voice.voice, contains('Zira'));
     expect(_config.moderatorVoice.pitch, 'x-low');
     expect(_config.spokenWords, 40);
+  });
+
+  group('mic', () {
+    test("Whisper's markers and line breaks are removed", () {
+      expect(
+        cleanTranscript(
+          ' [BLANK_AUDIO]\n Codey? What about\n speed? (music)\n',
+        ),
+        'Codey? What about speed?',
+      );
+      expect(cleanTranscript('[BLANK_AUDIO]\n'), '');
+    });
+
+    test('"And meeting." (Whisper hearing "end meeting") ends it', () async {
+      final table = _table(_starter(clyde: [], codey: []));
+      await table.say('And meeting.');
+      expect(table.ended, isTrue);
+    });
+
+    test(
+      'click to talk, click again: the words are sent, audio deleted',
+      () async {
+        final recorder = FakeMic();
+        final said = <String>[];
+        var started = 0;
+        final mic = RoundTableMic(
+          recorder: recorder,
+          transcriber: FakeTranscriber(text: 'Codey, speed?'),
+          onText: said.add,
+          onStart: () => started++,
+        );
+        addTearDown(mic.dispose);
+        await mic.toggle();
+        expect(mic.state, MicState.recording);
+        expect(started, 1); // the voices stop (barge-in)
+        final path = recorder.path!;
+        expect(File(path).existsSync(), isTrue);
+        await mic.toggle();
+        expect(mic.state, MicState.idle);
+        expect(said, ['Codey, speed?']);
+        expect(mic.error, isNull);
+        expect(File(path).existsSync(), isFalse);
+        expect(Directory(File(path).parent.path).existsSync(), isFalse);
+      },
+    );
+
+    test(
+      'no mic permission: says where to allow it, nothing recorded',
+      () async {
+        final recorder = FakeMic(allowed: false);
+        final mic = RoundTableMic(
+          recorder: recorder,
+          transcriber: FakeTranscriber(),
+          onText: (_) => fail('nothing was said'),
+        );
+        addTearDown(mic.dispose);
+        await mic.toggle();
+        expect(mic.state, MicState.idle);
+        expect(mic.error, contains('Privacy & security > Microphone'));
+        expect(recorder.path, isNull);
+      },
+    );
+
+    test('silence or a failed transcription is reported, not sent', () async {
+      for (final transcriber in [
+        FakeTranscriber(text: ''),
+        FakeTranscriber(error: 'model missing'),
+      ]) {
+        final mic = RoundTableMic(
+          recorder: FakeMic(),
+          transcriber: transcriber,
+          onText: (_) => fail('nothing should be sent'),
+        );
+        await mic.toggle();
+        await mic.toggle();
+        expect(mic.state, MicState.idle);
+        expect(mic.error, isNotNull);
+        mic.dispose();
+      }
+    });
+
+    testWidgets('the mic button sends what was said as a turn', (tester) async {
+      final table = _table(_starter(clyde: ['a', 'b'], codey: ['c', 'd']));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildQuestTheme(Brightness.light),
+          home: RoundTableScreen(
+            table: table,
+            speech: FakeSpeech(manual: true),
+            recorder: FakeMic(),
+            transcriber: FakeTranscriber(text: 'Should we add dark mode?'),
+          ),
+        ),
+      );
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Talk (click again when done)'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(find.byIcon(Icons.stop_circle), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.byTooltip('Done talking'));
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      for (var i = 0; i < 20 && table.busy; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await tester.pump();
+      expect(
+        table.turns.map((t) => t.text),
+        contains('Should we add dark mode?'),
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('without Whisper the mic is off and says how to install', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildQuestTheme(Brightness.light),
+          home: RoundTableScreen(
+            table: _table(_starter(clyde: [], codey: [])),
+            speech: FakeSpeech(manual: true),
+            recorder: FakeMic(),
+            transcriber: FakeTranscriber(available: false),
+          ),
+        ),
+      );
+      final button = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.mic_none),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+      expect(button.tooltip, contains('install_whisper.ps1'));
+      await tester.pumpWidget(const SizedBox());
+    });
   });
 
   group("Merlin's wizard lines", () {
@@ -627,5 +790,43 @@ class FakeSpeech extends Speech {
     stops++;
     _current?.complete();
     _current = null;
+  }
+}
+
+/// Writes a small placeholder file instead of recording.
+class FakeMic implements MicRecorder {
+  FakeMic({this.allowed = true});
+
+  final bool allowed;
+  String? path;
+
+  @override
+  Future<bool> hasPermission() async => allowed;
+
+  @override
+  Future<void> start(String path) async {
+    this.path = path;
+    File(path).writeAsBytesSync([0]);
+  }
+
+  @override
+  Future<String?> stop() async => path;
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class FakeTranscriber implements Transcriber {
+  FakeTranscriber({this.text = 'hello', this.error, this.available = true});
+
+  final String text;
+  final String? error;
+  @override
+  final bool available;
+
+  @override
+  Future<String> transcribe(String wavPath) async {
+    if (error case final message?) throw StateError(message);
+    return text;
   }
 }

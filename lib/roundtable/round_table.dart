@@ -296,7 +296,8 @@ class RoundTable extends ChangeNotifier {
     text = text.trim();
     if (text.isEmpty || _busy || ended) return;
     if (RegExp(
-      r'^end (the )?meeting\W*$',
+      // "and meeting": how Whisper hears a spoken "end meeting".
+      r'^(end|and) (the )?meeting\W*$',
       caseSensitive: false,
     ).hasMatch(text)) {
       end();
@@ -446,6 +447,7 @@ class RoundTable extends ChangeNotifier {
     try {
       final run = await _start(tool, command);
       _runs[tool] = run;
+      if (ended || _disposed) run.stop();
       timer = Timer(config.timeout, () {
         timedOut = true;
         run.stop();

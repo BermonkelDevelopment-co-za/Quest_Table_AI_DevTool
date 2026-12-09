@@ -16,7 +16,12 @@ typedef GitRunner = Future<GitResult> Function(String dir, List<String> args);
 Future<GitResult> runGit(String dir, List<String> args) async {
   try {
     final result = await Process.run('git', args, workingDirectory: dir);
-    return GitResult(result.exitCode, '${result.stdout}'.trimRight());
+    return GitResult(
+      result.exitCode,
+      result.exitCode == 0
+          ? '${result.stdout}'.trimRight()
+          : '${result.stderr}'.trimRight(),
+    );
   } on ProcessException catch (error) {
     return GitResult(-1, error.message);
   }
@@ -28,25 +33,32 @@ final _secretName = RegExp(
   caseSensitive: false,
 );
 
-/// Untracked files in `git status --short` output that look like secrets.
-/// Ignored files never show up there, so these would be committed.
-List<String> untrackedSecrets(String statusShort) => [
-  for (final line in statusShort.split('\n'))
-    if (line.startsWith('?? ') &&
-        _secretName.hasMatch(line.substring(3).trim()))
-      line.substring(3).trim(),
+/// Changed secret paths in `git status --short -z --untracked-files=all
+/// --no-renames`. NUL separators preserve spaces and quoted filenames.
+List<String> changedSecrets(String statusShort) => [
+  for (final line in statusShort.split('\x00'))
+    if (line.length > 3 &&
+        !line.substring(0, 2).contains('D') &&
+        _secretName.hasMatch(line.substring(3)))
+      line.substring(3),
 ];
 
 /// Commits all changes for a handoff, unless secrets would go along.
 /// Returns a short note for the chat.
 Future<String> commitHandoff(GitRunner git, String dir, String message) async {
-  final status = await git(dir, ['status', '--short']);
+  final status = await git(dir, [
+    'status',
+    '--short',
+    '-z',
+    '--untracked-files=all',
+    '--no-renames',
+  ]);
   if (!status.ok) return 'Not committed: this folder is not a git repository.';
   if (status.output.trim().isEmpty) return 'Nothing new to commit.';
-  final secrets = untrackedSecrets(status.output);
+  final secrets = changedSecrets(status.output);
   if (secrets.isNotEmpty) {
     return 'Not committed: ${secrets.join(', ')} would be included. '
-        'Add ${secrets.length == 1 ? 'it' : 'them'} to .gitignore first.';
+        'Exclude these paths from tracking and add them to .gitignore first.';
   }
   final add = await git(dir, ['add', '-A']);
   if (!add.ok) return 'Not committed: git add failed (${add.output}).';

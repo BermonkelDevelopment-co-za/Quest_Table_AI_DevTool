@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -22,6 +23,64 @@ void main() {
   );
   final role = load('developer.yaml');
   final legal = load('legal.yaml');
+
+  test(
+    'startup and usage refresh hold the quest slot; Stop prevents handover',
+    () async {
+      final starting = Completer<Process>();
+      final readingUsage = Completer<CodexUsage>();
+      var starts = 0;
+      final session = QuestSession(
+        chat: ChatController(role: role),
+        locator: FakeLocator(hasClaude: false),
+        starter: (exe, args, {workingDirectory, environment}) {
+          starts++;
+          return starting.future;
+        },
+        branchReader: (_) async => 'main',
+        codexUsageReader: (_, _) => readingUsage.future,
+      )..openProject(r'C:\demo');
+      addTearDown(session.dispose);
+      final sending = session.send('First quest');
+      expect(session.isBusy, isTrue);
+      await session.send('Must not start');
+      session.openProject(r'C:\other');
+      expect(session.projectDir, r'C:\demo');
+      starting.complete(FakeProcess.fixture('codex_usage_limit.jsonl'));
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(session.isBusy, isTrue);
+      await session.send('Still must not start');
+      session.stop();
+      readingUsage.complete(CodexUsage(100, null));
+      await sending;
+      expect(starts, 1);
+      expect(session.isBusy, isFalse);
+      expect(session.chat.items.whereType<HandoverNote>(), isEmpty);
+    },
+  );
+
+  test('Stop during process startup kills the late process', () async {
+    final starting = Completer<Process>();
+    final entered = Completer<void>();
+    final session = QuestSession(
+      chat: ChatController(role: role),
+      locator: FakeLocator(hasClaude: false),
+      starter: (exe, args, {workingDirectory, environment}) {
+        entered.complete();
+        return starting.future;
+      },
+      branchReader: (_) async => 'main',
+    )..openProject(r'C:\demo');
+    addTearDown(session.dispose);
+    final sending = session.send('Start');
+    await entered.future;
+    session.stop();
+    final process = FakeProcess(runUntilKilled: true);
+    starting.complete(process);
+    await sending;
+    expect(process.killed, isTrue);
+    expect(session.isBusy, isFalse);
+  });
 
   /// Answers like the real tools did in the captured runs:
   /// Claude says "hi", `/usage` reports 20%, Codex is out of usage.

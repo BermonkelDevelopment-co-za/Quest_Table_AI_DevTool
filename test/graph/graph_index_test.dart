@@ -49,6 +49,8 @@ void main() {
     write('.env.local', 'login');
     write('android/key.properties', 'storePassword=login');
     write('certs/server.pem', 'login');
+    write('.ssh/id_rsa', 'login');
+    write('.ssh/id_ed25519', 'login');
     expect(index.update(project.path).added, 0);
     expect(index.fileCount, 3);
     expect(GraphIndex.isSecretFile('lib/env.dart'), isFalse);
